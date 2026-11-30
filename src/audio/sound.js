@@ -22,6 +22,15 @@ function tone(freq, endFreq, dur, type = "sine", vol = 0.2, delay = 0) {
   o.stop(t + dur);
 }
 
+const hitAudio = new Audio("/sounds/hit.mpeg");
+hitAudio.preload = "auto";
+
+function playHit() {
+  const c = hitAudio.cloneNode();
+  c.volume = 1;
+  c.play().catch(() => tone(400, 80, 0.2, "triangle", 0.2));
+}
+
 export const sfx = {
   bolt: () => tone(900, 200, 0.15, "square", 0.12),
   fan: () => {
@@ -34,7 +43,7 @@ export const sfx = {
     tone(1200, 400, 0.4, "sine", 0.15);
     tone(1600, 600, 0.4, "triangle", 0.08, 0.05);
   },
-  hit: () => tone(400, 80, 0.2, "triangle", 0.2),
+  hit: () => playHit(),
   over: () => {
     tone(400, 300, 0.3, "square", 0.15);
     tone(300, 200, 0.3, "square", 0.15, 0.3);

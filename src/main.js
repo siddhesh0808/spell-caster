@@ -7,7 +7,6 @@ import { createHud } from "./ui/hud.js";
 import { createTargets } from "./world/targets.js";
 import { createTrail } from "./vfx/trail.js";
 import { createExplosions } from "./vfx/explosion.js";
-import { sfx } from "./audio/sound.js";
 import { sfx, startMusic } from "./audio/sound.js";
 
 const W = 800;
