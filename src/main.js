@@ -19,6 +19,7 @@ document.body.appendChild(renderer.domElement);
 const hud = createHud();
 let mana = 1;
 let timeLeft = 60;
+let highScore = Number(localStorage.getItem("highScore")) || 0;
 let gameOver = false;
 const timerLabel = document.createElement("div");
 timerLabel.style.cssText = "position:fixed;top:10px;left:10px;font:28px sans-serif;color:white;background:black;padding:4px 12px";
@@ -176,7 +177,11 @@ async function main() {
   if (timeLeft <= 0) {
     gameOver = true;
     beam.visible = false;
-    overScreen.innerHTML = "Game over<br>score: " + score + "<br><small>click to restart</small>";
+    if (score > highScore) {
+  highScore = score;
+  localStorage.setItem("highScore", String(highScore));
+  }
+  overScreen.innerHTML = "Game over<br>score: " + score + "<br>best: " + highScore + "<br><small>click to restart</small>";
     overScreen.style.display = "flex";
   }
 }
