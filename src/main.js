@@ -137,12 +137,14 @@ async function main() {
     if (raw === "fist") lastFistTime = now;
     const afterFist = now - lastFistTime < 500;
 
-    if (g === "open" && now - lastFistTime < 600) {
+    if (g === "open" && now - lastFistTime < 600 && mana >= 0.1) {
+    mana -= 0.1;
       const v = aimVelocity(landmarks);
       projectiles.fire(p.x, p.y, v.vx, v.vy);
       lastFistTime = 0;
     }
-    if (g === "peace" && !afterFist && now - lastPeaceTime > 700) {
+    if (g === "peace" && !afterFist && now - lastPeaceTime > 700 && mana >= 0.25) {
+  mana -= 0.25;
       for (const angle of [-0.35, 0, 0.35]) {
         const v = aimVelocity(landmarks, angle);
         projectiles.fire(p.x, p.y, v.vx, v.vy);
