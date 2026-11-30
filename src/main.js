@@ -5,6 +5,7 @@ import { classifyGesture } from "./gestures/classifier.js";
 import { createProjectileManager } from "./spells/projectileManager.js";
 import { createHud } from "./ui/hud.js";
 import { createTargets } from "./world/targets.js";
+import { createTrail } from "./vfx/trail.js";
 
 const W = 640;
 const H = 480;
@@ -63,6 +64,7 @@ let lastBeamTime = 0;
 
 let score = 0;
 const targets = createTargets(scene, 3);
+const trail = createTrail(scene);
 
 function onHit() {
   score++;
@@ -160,6 +162,7 @@ async function main() {
   function draw() {
     const now = performance.now();
     projectiles.update((now - last) / 1000);
+    trail.update((now - last) / 1000, projectiles.projectiles);
     mana = Math.min(1, mana + ((now - last) / 1000) * 0.15);
     manaFill.style.width = mana * 100 + "%";
     if (!gameOver) {
