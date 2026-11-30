@@ -8,8 +8,8 @@ import { createTargets } from "./world/targets.js";
 import { createTrail } from "./vfx/trail.js";
 import { createExplosions } from "./vfx/explosion.js";
 
-const W = 640;
-const H = 480;
+const W = 800;
+const H = 600;
 
 const renderer = new THREE.WebGLRenderer({ alpha: true });
 renderer.setSize(W, H);
@@ -17,25 +17,72 @@ renderer.domElement.style.cssText = "position:fixed;top:0;left:0;pointer-events:
 document.body.appendChild(renderer.domElement);
 
 const hud = createHud();
+const oldHud = document.getElementById("hud");
+if (oldHud) oldHud.style.display = "none";
+
 let mana = 1;
 let timeLeft = 60;
 let highScore = Number(localStorage.getItem("highScore")) || 0;
 let gameOver = false;
+
 const timerLabel = document.createElement("div");
-timerLabel.style.cssText = "position:fixed;top:10px;left:520px;font:28px sans-serif;color:white;background:black;padding:4px 12px";
+timerLabel.style.cssText = "position:fixed;top:10px;left:10px;font:28px sans-serif;color:white;background:black;padding:4px 12px";
 timerLabel.textContent = "time: 60";
 document.body.appendChild(timerLabel);
+
 const overScreen = document.createElement("div");
-overScreen.style.cssText = "position:fixed;top:0;left:0;width:640px;height:480px;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;font:40px sans-serif;color:white;background:rgba(0,0,0,0.75);cursor:pointer;z-index:100";
+overScreen.style.cssText = `position:fixed;top:0;left:0;width:${W}px;height:${H}px;display:none;align-items:center;justify-content:center;text-align:center;font:40px sans-serif;color:white;background:rgba(0,0,0,0.75);cursor:pointer;z-index:100`;
 overScreen.onclick = () => location.reload();
 document.body.appendChild(overScreen);
+
+// ---------- Right side panel ----------
+const panel = document.createElement("div");
+panel.style.cssText = `position:fixed;top:0;left:${W + 20}px;width:300px;font:16px sans-serif;color:white`;
+document.body.appendChild(panel);
+
+function box(html) {
+  const d = document.createElement("div");
+  d.style.cssText = "background:#14142a;border:1px solid #2a2a4a;border-radius:8px;padding:10px 12px;margin-bottom:10px";
+  d.innerHTML = html;
+  panel.appendChild(d);
+  return d;
+}
+
+const gestureBox = box("gesture: none");
+gestureBox.style.fontSize = "22px";
+const scoreBox = box("score: 0");
+scoreBox.style.fontSize = "22px";
+const manaBox = box("mana");
 const manaBar = document.createElement("div");
-manaBar.style.cssText = "position:fixed;top:565px;left:10px;width:200px;height:14px;background:#333";
+manaBar.style.cssText = "margin-top:6px;width:100%;height:14px;background:#333";
 const manaFill = document.createElement("div");
 manaFill.style.cssText = "height:100%;width:100%;background:#00aaff";
 manaBar.appendChild(manaFill);
-document.body.appendChild(manaBar);
+manaBox.appendChild(manaBar);
 
+const SPELLS = [
+  { name: "Bolt", how: "Make a fist, then open your hand", what: "Shoots 1 ball. Costs 10% mana.", gestures: ["fist", "open"] },
+  { name: "Fan", how: "Peace sign", what: "Shoots 3 balls in a fan. Costs 25% mana.", gestures: ["peace"] },
+  { name: "Beam", how: "Point with your index finger only", what: "Laser that kills targets it touches. Drains mana while held.", gestures: ["point"] },
+  { name: "Freeze", how: "Rock sign (index + pinky up)", what: "Slows all targets for 4 seconds. Costs 30% mana.", gestures: ["rock"] },
+];
+const spellBoxes = SPELLS.map((s) =>
+  box(
+    "<b style='font-size:20px'>" + s.name + "</b><br>" +
+    "<span style='color:#66ccff'>" + s.how + "</span><br>" +
+    "<small style='color:#aaa'>" + s.what + "</small>"
+  )
+);
+
+function setGesture(g) {
+  hud.setGesture(g);
+  gestureBox.textContent = "gesture: " + g;
+  SPELLS.forEach((s, i) => {
+    spellBoxes[i].style.borderColor = s.gestures.includes(g) ? "#00ccff" : "#2a2a4a";
+  });
+}
+
+// ---------- Scene ----------
 const scene = new THREE.Scene();
 const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
 camera.position.z = 5;
@@ -73,6 +120,7 @@ const trail = createTrail(scene);
 function onHit() {
   score++;
   hud.setScore(score);
+  scoreBox.textContent = "score: " + score;
 }
 
 function checkHits() {
@@ -118,7 +166,7 @@ function aimVelocity(lm, angle = 0) {
 
 async function main() {
   const video = await startCamera();
-  video.style.cssText += ";position:fixed;top:0;left:0;width:640px;height:480px";
+  video.style.cssText += `;position:fixed;top:0;left:0;width:${W}px;height:${H}px`;
   const handLandmarker = await loadHandModel();
   startTracking(video, handLandmarker, (landmarks) => {
     if (gameOver) return;
@@ -134,7 +182,7 @@ async function main() {
     }
     if (candCount >= 4) stable = candidate;
     const g = stable;
-    hud.setGesture(g);
+    setGesture(g);
 
     if (raw === "fist") lastFistTime = now;
     const afterFist = now - lastFistTime < 500;
