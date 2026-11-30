@@ -234,6 +234,8 @@ async function main() {
     targets.update(dt, now < slowUntil ? 0.2 : 1);
     trail.update(dt, projectiles.projectiles);
     explosions.update(dt);
+    hud.setBar(0, 1 - (now - lastFistTime) / 600);
+    hud.setBar(1, (now - lastPeaceTime) / 700);
     mana = Math.min(1, mana + dt * 0.15);
     manaFill.style.width = mana * 100 + "%";
     if (!gameOver) {

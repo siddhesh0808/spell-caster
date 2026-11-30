@@ -14,10 +14,15 @@ export function createHud() {
   score.className = "hud-box";
   root.append(gesture, score);
 
+  const fills = [];
   const spellEls = SPELLS.map((s) => {
     const el = document.createElement("div");
     el.className = "hud-box spell";
-    el.innerHTML = s.name + "<small>" + s.hint + "</small>";
+    el.innerHTML =
+      s.name +
+      "<small>" + s.hint + "</small>" +
+      '<div class="bar-track"><div class="bar-fill"></div></div>';
+    fills.push(el.querySelector(".bar-fill"));
     root.append(el);
     return el;
   });
@@ -33,7 +38,10 @@ export function createHud() {
   function setScore(n) {
     score.textContent = "score: " + n;
   }
+  function setBar(i, fraction) {
+    fills[i].style.width = Math.max(0, Math.min(1, fraction)) * 100 + "%";
+  }
   setGesture("none");
   setScore(0);
-  return { setGesture, setScore };
+  return { setGesture, setScore, setBar };
 }

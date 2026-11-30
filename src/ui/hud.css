@@ -1,6 +1,8 @@
 body{margin:0;background:#0b0b14;color:#fff;font-family:system-ui,sans-serif}
-#hud{position:fixed;top:490px;left:0;width:640px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+#hud{position:fixed;top:490px;left:10px;width:620px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .hud-box{background:#14142a;border:1px solid #2c2c55;border-radius:10px;padding:8px 14px;font-size:22px}
 .spell{opacity:.4;transition:all .15s}
 .spell small{display:block;font-size:12px;color:#9aa}
 .spell.active{opacity:1;border-color:#00ccff;box-shadow:0 0 12px #00ccff}
+.bar-track{height:4px;background:#2a2a44;border-radius:2px;margin-top:6px;overflow:hidden}
+.bar-fill{height:100%;width:0%;background:#00ccff}
