@@ -3,6 +3,7 @@ import { startCamera, loadHandModel, startTracking } from "./vision/tracker.js";
 import { toWorld } from "./vision/mapper.js";
 import { classifyGesture } from "./gestures/classifier.js";
 import { createProjectileManager } from "./spells/projectileManager.js";
+import { createHud } from "./ui/hud.js";
 
 const W = 640;
 const H = 480;
@@ -11,13 +12,8 @@ const renderer = new THREE.WebGLRenderer({ alpha: true });
 renderer.setSize(W, H);
 renderer.domElement.style.cssText = "position:fixed;top:0;left:0;pointer-events:none";
 document.body.appendChild(renderer.domElement);
-const label = document.createElement("div");
-label.style.cssText = "position:fixed;top:490px;left:10px;font:32px sans-serif;color:white;background:black;padding:4px 12px";
-document.body.appendChild(label);
-const scoreLabel = document.createElement("div");
-scoreLabel.style.cssText = "position:fixed;top:490px;left:200px;font:32px sans-serif;color:white;background:black;padding:4px 12px";
-scoreLabel.textContent = "score: 0";
-document.body.appendChild(scoreLabel);
+
+const hud = createHud();
 
 const scene = new THREE.Scene();
 const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
@@ -66,7 +62,7 @@ function killTarget(i) {
   scene.remove(targets[i]);
   targets.splice(i, 1);
   score++;
-  scoreLabel.textContent = "score: " + score;
+  hud.setScore(score);
   spawnTarget();
 }
 
@@ -134,7 +130,7 @@ async function main() {
     }
     if (candCount >= 4) stable = candidate;
     const g = stable;
-    label.textContent = g;
+    hud.setGesture(g);
 
     if (raw === "fist") lastFistTime = now;
     const afterFist = now - lastFistTime < 500;
