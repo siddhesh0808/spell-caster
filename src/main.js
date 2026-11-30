@@ -15,6 +15,13 @@ renderer.domElement.style.cssText = "position:fixed;top:0;left:0;pointer-events:
 document.body.appendChild(renderer.domElement);
 
 const hud = createHud();
+let mana = 1;
+const manaBar = document.createElement("div");
+manaBar.style.cssText = "position:fixed;top:520px;left:10px;width:200px;height:14px;background:#333";
+const manaFill = document.createElement("div");
+manaFill.style.cssText = "height:100%;width:100%;background:#00aaff";
+manaBar.appendChild(manaFill);
+document.body.appendChild(manaBar);
 
 const scene = new THREE.Scene();
 const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
@@ -127,13 +134,14 @@ async function main() {
       }
       lastPeaceTime = now;
     }
-    if (g === "point" && !afterFist) {
+    if (g === "point" && !afterFist && mana > 0.02) {
       const d = aimDir(landmarks, 5, 8);
       beam.scale.x = BEAM_LENGTH;
       beam.position.set(p.x + (d.dx * BEAM_LENGTH) / 2, p.y + (d.dy * BEAM_LENGTH) / 2, 0);
       beam.rotation.z = Math.atan2(d.dy, d.dx);
       beam.visible = true;
       lastBeamTime = now;
+      mana = Math.max(0, mana - 0.012);
       checkBeamHits(p.x, p.y, d.dx, d.dy);
     }
   });
@@ -141,6 +149,8 @@ async function main() {
   function draw() {
     const now = performance.now();
     projectiles.update((now - last) / 1000);
+    mana = Math.min(1, mana + ((now - last) / 1000) * 0.15);
+    manaFill.style.width = mana * 100 + "%";
     checkHits();
     if (now - lastBeamTime > 400) beam.visible = false;
     last = now;
