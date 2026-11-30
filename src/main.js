@@ -48,6 +48,7 @@ scene.add(ball);
 const projectiles = createProjectileManager(scene);
 let lastFistTime = 0;
 let lastPeaceTime = 0;
+let slowUntil = 0;
 
 // Gesture smoothing: a gesture counts after 4 frames in a row
 let candidate = "none";
@@ -120,9 +121,9 @@ async function main() {
   video.style.cssText += ";position:fixed;top:0;left:0;width:640px;height:480px";
   const handLandmarker = await loadHandModel();
   startTracking(video, handLandmarker, (landmarks) => {
+    if (gameOver) return;
     const now = performance.now();
     const p = toWorld(landmarks[8]);
-    if (gameOver) return;
     ball.position.set(p.x, p.y, 0);
 
     const raw = classifyGesture(landmarks);
@@ -138,14 +139,18 @@ async function main() {
     if (raw === "fist") lastFistTime = now;
     const afterFist = now - lastFistTime < 500;
 
+    if (g === "rock" && now > slowUntil && mana >= 0.3) {
+      mana -= 0.3;
+      slowUntil = now + 4000;
+    }
     if (g === "open" && now - lastFistTime < 600 && mana >= 0.1) {
-    mana -= 0.1;
+      mana -= 0.1;
       const v = aimVelocity(landmarks);
       projectiles.fire(p.x, p.y, v.vx, v.vy);
       lastFistTime = 0;
     }
     if (g === "peace" && !afterFist && now - lastPeaceTime > 700 && mana >= 0.25) {
-  mana -= 0.25;
+      mana -= 0.25;
       for (const angle of [-0.35, 0, 0.35]) {
         const v = aimVelocity(landmarks, angle);
         projectiles.fire(p.x, p.y, v.vx, v.vy);
@@ -166,25 +171,27 @@ async function main() {
   let last = performance.now();
   function draw() {
     const now = performance.now();
-    projectiles.update((now - last) / 1000);
-    trail.update((now - last) / 1000, projectiles.projectiles);
-    explosions.update((now - last) / 1000);
-    mana = Math.min(1, mana + ((now - last) / 1000) * 0.15);
+    const dt = (now - last) / 1000;
+    projectiles.update(dt);
+    targets.update(dt, now < slowUntil ? 0.2 : 1);
+    trail.update(dt, projectiles.projectiles);
+    explosions.update(dt);
+    mana = Math.min(1, mana + dt * 0.15);
     manaFill.style.width = mana * 100 + "%";
     if (!gameOver) {
-  timeLeft -= (now - last) / 1000;
-  timerLabel.textContent = "time: " + Math.ceil(Math.max(0, timeLeft));
-  if (timeLeft <= 0) {
-    gameOver = true;
-    beam.visible = false;
-    if (score > highScore) {
-  highScore = score;
-  localStorage.setItem("highScore", String(highScore));
-  }
-  overScreen.innerHTML = "Game over<br>score: " + score + "<br>best: " + highScore + "<br><small>click to restart</small>";
-    overScreen.style.display = "flex";
-  }
-}
+      timeLeft -= dt;
+      timerLabel.textContent = "time: " + Math.ceil(Math.max(0, timeLeft));
+      if (timeLeft <= 0) {
+        gameOver = true;
+        beam.visible = false;
+        if (score > highScore) {
+          highScore = score;
+          localStorage.setItem("highScore", String(highScore));
+        }
+        overScreen.innerHTML = "Game over<br>score: " + score + "<br>best: " + highScore + "<br><small>click to restart</small>";
+        overScreen.style.display = "flex";
+      }
+    }
     checkHits();
     if (now - lastBeamTime > 400) beam.visible = false;
     last = now;
