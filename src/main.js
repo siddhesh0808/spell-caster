@@ -65,7 +65,7 @@ let lastBeamTime = 0;
 
 let score = 0;
 const explosions = createExplosions(scene);
-createTargets(scene, 3, (x, y) => explosions.burst(x, y))
+const targets = createTargets(scene, 3, (x, y) => explosions.burst(x, y));
 const trail = createTrail(scene);
 
 function onHit() {
