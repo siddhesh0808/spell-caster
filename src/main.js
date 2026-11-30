@@ -30,6 +30,7 @@ const ball = new THREE.Mesh(
 scene.add(ball);
 const projectiles = createProjectileManager(scene);
 let lastFistTime = 0;
+let lastPeaceTime = 0;
 
 let score = 0;
 const targets = [];
@@ -61,6 +62,22 @@ function checkHits() {
   }
 }
 
+// Direction your hand points: wrist (0) to middle fingertip (12).
+function aimVelocity(lm, angle = 0) {
+  const a = toWorld(lm[0]);
+  const b = toWorld(lm[12]);
+  let dx = (b.x - a.x) * 320;
+  let dy = (b.y - a.y) * 240;
+  const len = Math.hypot(dx, dy) || 1;
+  dx /= len;
+  dy /= len;
+  const c = Math.cos(angle);
+  const s = Math.sin(angle);
+  const rx = dx * c - dy * s;
+  const ry = dx * s + dy * c;
+  return { vx: (rx * 360) / 320, vy: (ry * 360) / 240 };
+}
+
 async function main() {
   const video = await startCamera();
   video.style.cssText += ";position:fixed;top:0;left:0;width:640px;height:480px";
@@ -72,8 +89,16 @@ async function main() {
     label.textContent = g;
     if (g === "fist") lastFistTime = performance.now();
     if (g === "open" && performance.now() - lastFistTime < 600) {
-      projectiles.fire(p.x, p.y);
+      const v = aimVelocity(landmarks);
+      projectiles.fire(p.x, p.y, v.vx, v.vy);
       lastFistTime = 0;
+    }
+    if (g === "peace" && performance.now() - lastPeaceTime > 700) {
+      for (const angle of [-0.35, 0, 0.35]) {
+        const v = aimVelocity(landmarks, angle);
+        projectiles.fire(p.x, p.y, v.vx, v.vy);
+      }
+      lastPeaceTime = performance.now();
     }
   });
   let last = performance.now();
