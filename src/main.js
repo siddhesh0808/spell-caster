@@ -7,6 +7,7 @@ import { createHud } from "./ui/hud.js";
 import { createTargets } from "./world/targets.js";
 import { createTrail } from "./vfx/trail.js";
 import { createExplosions } from "./vfx/explosion.js";
+import { sfx } from "./audio/sound.js";
 
 const W = 800;
 const H = 600;
@@ -111,6 +112,7 @@ const beam = new THREE.Mesh(
 beam.visible = false;
 scene.add(beam);
 let lastBeamTime = 0;
+let lastBeamSound = 0;
 
 let score = 0;
 const explosions = createExplosions(scene);
@@ -119,6 +121,7 @@ const trail = createTrail(scene);
 
 function onHit() {
   score++;
+  sfx.hit();
   hud.setScore(score);
   scoreBox.textContent = "score: " + score;
 }
@@ -189,16 +192,19 @@ async function main() {
 
     if (g === "rock" && now > slowUntil && mana >= 0.3) {
       mana -= 0.3;
+      sfx.freeze();
       slowUntil = now + 4000;
     }
     if (g === "open" && now - lastFistTime < 600 && mana >= 0.1) {
       mana -= 0.1;
+      sfx.bolt();
       const v = aimVelocity(landmarks);
       projectiles.fire(p.x, p.y, v.vx, v.vy);
       lastFistTime = 0;
     }
     if (g === "peace" && !afterFist && now - lastPeaceTime > 700 && mana >= 0.25) {
       mana -= 0.25;
+      sfx.fan();
       for (const angle of [-0.35, 0, 0.35]) {
         const v = aimVelocity(landmarks, angle);
         projectiles.fire(p.x, p.y, v.vx, v.vy);
@@ -212,6 +218,10 @@ async function main() {
       beam.rotation.z = Math.atan2(d.dy, d.dx);
       beam.visible = true;
       lastBeamTime = now;
+      if (now - lastBeamSound > 90) {
+        sfx.beam();
+        lastBeamSound = now;
+      }
       mana = Math.max(0, mana - 0.012);
       checkBeamHits(p.x, p.y, d.dx, d.dy);
     }
@@ -231,6 +241,7 @@ async function main() {
       timerLabel.textContent = "time: " + Math.ceil(Math.max(0, timeLeft));
       if (timeLeft <= 0) {
         gameOver = true;
+        sfx.over();
         beam.visible = false;
         if (score > highScore) {
           highScore = score;
