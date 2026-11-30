@@ -1,12 +1,17 @@
 import * as THREE from "three";
 
+const SIZE = 0.2;
+const texture = new THREE.TextureLoader().load("/target.png");
+texture.colorSpace = THREE.SRGBColorSpace;
+const geometry = new THREE.PlaneGeometry(SIZE, SIZE);
+
 export function createTargets(scene, count = 3, onKill = () => {}) {
   const targets = [];
 
   function spawn() {
     const t = new THREE.Mesh(
-      new THREE.SphereGeometry(0.1, 24, 24),
-      new THREE.MeshBasicMaterial({ color: 0x33dd33 })
+      geometry,
+      new THREE.MeshBasicMaterial({ map: texture, transparent: true })
     );
     t.position.set((Math.random() - 0.5) * 1.6, 0.2 + Math.random() * 0.7, 0);
     t.userData.vx = (Math.random() < 0.5 ? -1 : 1) * (0.15 + Math.random() * 0.25);
@@ -19,6 +24,7 @@ export function createTargets(scene, count = 3, onKill = () => {}) {
   function kill(i) {
     onKill(targets[i].position.x, targets[i].position.y);
     scene.remove(targets[i]);
+    targets[i].material.dispose();
     targets.splice(i, 1);
     spawn();
   }
