@@ -1,4 +1,11 @@
 
-import { startCamera } from "./vision/tracker.js";
+import { startCamera, loadHandModel, startTracking } from "./vision/tracker.js";
 
-startCamera();
+async function main() {
+  const video = await startCamera();
+  const handLandmarker = await loadHandModel();
+  console.log("hand model loaded");
+  startTracking(video, handLandmarker);
+}
+
+main();
