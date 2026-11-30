@@ -6,6 +6,7 @@ import { createProjectileManager } from "./spells/projectileManager.js";
 import { createHud } from "./ui/hud.js";
 import { createTargets } from "./world/targets.js";
 import { createTrail } from "./vfx/trail.js";
+import { createExplosions } from "./vfx/explosion.js";
 
 const W = 640;
 const H = 480;
@@ -63,7 +64,8 @@ scene.add(beam);
 let lastBeamTime = 0;
 
 let score = 0;
-const targets = createTargets(scene, 3);
+const explosions = createExplosions(scene);
+createTargets(scene, 3, (x, y) => explosions.burst(x, y))
 const trail = createTrail(scene);
 
 function onHit() {
@@ -163,6 +165,7 @@ async function main() {
     const now = performance.now();
     projectiles.update((now - last) / 1000);
     trail.update((now - last) / 1000, projectiles.projectiles);
+    explosions.update((now - last) / 1000);
     mana = Math.min(1, mana + ((now - last) / 1000) * 0.15);
     manaFill.style.width = mana * 100 + "%";
     if (!gameOver) {

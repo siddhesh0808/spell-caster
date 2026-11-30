@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-export function createTargets(scene, count = 3) {
+export function createTargets(scene, count = 3, onKill = () => {}) {
   const targets = [];
 
   function spawn() {
@@ -16,6 +16,7 @@ export function createTargets(scene, count = 3) {
   for (let i = 0; i < count; i++) spawn();
 
   function kill(i) {
+    onKill(targets[i].position.x, targets[i].position.y);
     scene.remove(targets[i]);
     targets.splice(i, 1);
     spawn();
