@@ -1,0 +1,37 @@
+import * as THREE from "three";
+
+export function createTargets(scene, count = 3) {
+  const targets = [];
+
+  function spawn() {
+    const t = new THREE.Mesh(
+      new THREE.SphereGeometry(0.1, 24, 24),
+      new THREE.MeshBasicMaterial({ color: 0x33dd33 })
+    );
+    t.position.set((Math.random() - 0.5) * 1.6, 0.2 + Math.random() * 0.7, 0);
+    scene.add(t);
+    targets.push(t);
+  }
+
+  for (let i = 0; i < count; i++) spawn();
+
+  function kill(i) {
+    scene.remove(targets[i]);
+    targets.splice(i, 1);
+    spawn();
+  }
+
+  function checkHits(projectiles, onHit) {
+    for (let i = targets.length - 1; i >= 0; i--) {
+      for (const p of projectiles) {
+        if (p.mesh.position.distanceTo(targets[i].position) < 0.18) {
+          kill(i);
+          onHit();
+          break;
+        }
+      }
+    }
+  }
+
+  return { targets, spawn, kill, checkHits };
+}
