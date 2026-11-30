@@ -23,12 +23,12 @@ export async function loadHandModel() {
   return handLandmarker;
 }
 
-export function startTracking(video, handLandmarker) {
+export function startTracking(video, handLandmarker, onHand) {
   function loop() {
     if (video.readyState >= 2) {
       const result = handLandmarker.detectForVideo(video, performance.now());
       if (result.landmarks.length > 0) {
-        console.log(result.landmarks[0]);
+        onHand(result.landmarks[0]);
       }
     }
     requestAnimationFrame(loop);
