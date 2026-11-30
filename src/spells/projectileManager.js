@@ -4,6 +4,7 @@ import * as THREE from "three";
 export function createProjectileManager(scene) {
   const projectiles = [];
   return {
+        projectiles,
     fire(x, y) {
       const mesh = new THREE.Mesh(
         new THREE.SphereGeometry(0.08, 16, 16),
