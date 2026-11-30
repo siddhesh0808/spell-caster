@@ -41,3 +41,17 @@ export const sfx = {
     tone(200, 100, 0.5, "square", 0.15, 0.6);
   },
 };
+
+const music = new Audio("/sounds/music.mpeg");
+music.loop = true;
+music.volume = 1;
+
+export function startMusic() {
+  music.currentTime = 0;
+  music.play().catch(() => {});
+}
+
+export function stopMusic() {
+  music.pause();
+  music.currentTime = 0;
+}

@@ -8,6 +8,7 @@ import { createTargets } from "./world/targets.js";
 import { createTrail } from "./vfx/trail.js";
 import { createExplosions } from "./vfx/explosion.js";
 import { sfx } from "./audio/sound.js";
+import { sfx, startMusic } from "./audio/sound.js";
 
 const W = 800;
 const H = 600;
@@ -243,7 +244,7 @@ async function main() {
       timerLabel.textContent = "time: " + Math.ceil(Math.max(0, timeLeft));
       if (timeLeft <= 0) {
         gameOver = true;
-        sfx.over();
+        sfx.over();startMusic();
         beam.visible = false;
         if (score > highScore) {
           highScore = score;
