@@ -9,6 +9,7 @@ export function createTargets(scene, count = 3, onKill = () => {}) {
       new THREE.MeshBasicMaterial({ color: 0x33dd33 })
     );
     t.position.set((Math.random() - 0.5) * 1.6, 0.2 + Math.random() * 0.7, 0);
+    t.userData.vx = (Math.random() < 0.5 ? -1 : 1) * (0.15 + Math.random() * 0.25);
     scene.add(t);
     targets.push(t);
   }
@@ -34,5 +35,12 @@ export function createTargets(scene, count = 3, onKill = () => {}) {
     }
   }
 
-  return { targets, spawn, kill, checkHits };
+  function update(dt, speed = 1) {
+    for (const t of targets) {
+      t.position.x += t.userData.vx * dt * speed;
+      if (t.position.x > 0.9 || t.position.x < -0.9) t.userData.vx *= -1;
+    }
+  }
+
+  return { targets, spawn, kill, checkHits, update };
 }

@@ -16,5 +16,6 @@ export function classifyGesture(lm) {
   if (count === 4) return "open";
   if (index && !middle && !ring && !pinky) return "point";
   if (index && middle && !ring && !pinky) return "peace";
+    if (index && !middle && !ring && pinky) return "rock";
   return "none";
 }
