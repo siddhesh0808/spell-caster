@@ -4,6 +4,7 @@ import { toWorld } from "./vision/mapper.js";
 import { classifyGesture } from "./gestures/classifier.js";
 import { createProjectileManager } from "./spells/projectileManager.js";
 import { createHud } from "./ui/hud.js";
+import { createTargets } from "./world/targets.js";
 
 const W = 640;
 const H = 480;
@@ -61,37 +62,15 @@ scene.add(beam);
 let lastBeamTime = 0;
 
 let score = 0;
-const targets = [];
-function spawnTarget() {
-  const t = new THREE.Mesh(
-    new THREE.SphereGeometry(0.1, 24, 24),
-    new THREE.MeshBasicMaterial({ color: 0x33dd33 })
-  );
-  t.position.set((Math.random() - 0.5) * 1.6, 0.2 + Math.random() * 0.7, 0);
-  scene.add(t);
-  targets.push(t);
-}
-spawnTarget();
-spawnTarget();
-spawnTarget();
+const targets = createTargets(scene, 3);
 
-function killTarget(i) {
-  scene.remove(targets[i]);
-  targets.splice(i, 1);
+function onHit() {
   score++;
   hud.setScore(score);
-  spawnTarget();
 }
 
 function checkHits() {
-  for (let i = targets.length - 1; i >= 0; i--) {
-    for (const p of projectiles.projectiles) {
-      if (p.mesh.position.distanceTo(targets[i].position) < 0.18) {
-        killTarget(i);
-        break;
-      }
-    }
-  }
+  targets.checkHits(projectiles.projectiles, onHit);
 }
 
 function distToSegment(px, py, ax, ay, bx, by) {
@@ -104,10 +83,11 @@ function distToSegment(px, py, ax, ay, bx, by) {
 function checkBeamHits(ax, ay, dx, dy) {
   const bx = ax + dx * BEAM_LENGTH;
   const by = ay + dy * BEAM_LENGTH;
-  for (let i = targets.length - 1; i >= 0; i--) {
-    const t = targets[i].position;
+  for (let i = targets.targets.length - 1; i >= 0; i--) {
+    const t = targets.targets[i].position;
     if (distToSegment(t.x, t.y, ax, ay, bx, by) < 0.12) {
-      killTarget(i);
+      targets.kill(i);
+      onHit();
     }
   }
 }
