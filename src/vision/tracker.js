@@ -6,7 +6,9 @@
 import { HandLandmarker, FilesetResolver } from "@mediapipe/tasks-vision";
 export async function startCamera() {
   const video = document.getElementById("webcam");
-  const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+  const stream = await navigator.mediaDevices.getUserMedia({
+    video: { width: 640, height: 480, frameRate: 30 },
+  });
   video.srcObject = stream;
     video.style.transform = "scaleX(-1)";
   return video;
@@ -29,8 +31,10 @@ export async function loadHandModel() {
 }
 
 export function startTracking(video, handLandmarker, onHand) {
+  let lastTime = -1;
   function loop() {
-    if (video.readyState >= 2) {
+    if (video.readyState >= 2 && video.currentTime !== lastTime) {
+      lastTime = video.currentTime;
       const result = handLandmarker.detectForVideo(video, performance.now());
       if (result.landmarks.length > 0) {
         onHand(result.landmarks[0]);
