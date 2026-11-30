@@ -1,3 +1,8 @@
+// OUTPUT: startTracking calls onHand(landmarks) every frame a hand is seen.
+// landmarks = array of 21 points { x, y, z }.
+// x, y are 0 to 1 across the camera picture (0,0 = top-left). NOT mirrored.
+// Point 4 = thumb tip, 8 = index tip, 12 = middle tip, 16 = ring tip, 20 = pinky tip.
+
 import { HandLandmarker, FilesetResolver } from "@mediapipe/tasks-vision";
 export async function startCamera() {
   const video = document.getElementById("webcam");
