@@ -15,6 +15,16 @@ document.body.appendChild(renderer.domElement);
 
 const hud = createHud();
 let mana = 1;
+let timeLeft = 60;
+let gameOver = false;
+const timerLabel = document.createElement("div");
+timerLabel.style.cssText = "position:fixed;top:10px;left:10px;font:28px sans-serif;color:white;background:black;padding:4px 12px";
+timerLabel.textContent = "time: 60";
+document.body.appendChild(timerLabel);
+const overScreen = document.createElement("div");
+overScreen.style.cssText = "position:fixed;top:0;left:0;width:640px;height:480px;display:none;align-items:center;justify-content:center;text-align:center;font:40px sans-serif;color:white;background:rgba(0,0,0,0.75);cursor:pointer;z-index:100";
+overScreen.onclick = () => location.reload();
+document.body.appendChild(overScreen);
 const manaBar = document.createElement("div");
 manaBar.style.cssText = "position:fixed;top:520px;left:10px;width:200px;height:14px;background:#333";
 const manaFill = document.createElement("div");
@@ -127,6 +137,7 @@ async function main() {
   startTracking(video, handLandmarker, (landmarks) => {
     const now = performance.now();
     const p = toWorld(landmarks[8]);
+    if (gameOver) return;
     ball.position.set(p.x, p.y, 0);
 
     const raw = classifyGesture(landmarks);
@@ -171,6 +182,16 @@ async function main() {
     projectiles.update((now - last) / 1000);
     mana = Math.min(1, mana + ((now - last) / 1000) * 0.15);
     manaFill.style.width = mana * 100 + "%";
+    if (!gameOver) {
+  timeLeft -= (now - last) / 1000;
+  timerLabel.textContent = "time: " + Math.ceil(Math.max(0, timeLeft));
+  if (timeLeft <= 0) {
+    gameOver = true;
+    beam.visible = false;
+    overScreen.innerHTML = "Game over<br>score: " + score + "<br><small>click to restart</small>";
+    overScreen.style.display = "flex";
+  }
+}
     checkHits();
     if (now - lastBeamTime > 400) beam.visible = false;
     last = now;
