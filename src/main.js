@@ -32,6 +32,21 @@ const projectiles = createProjectileManager(scene);
 let lastFistTime = 0;
 let lastPeaceTime = 0;
 
+// Gesture smoothing: a gesture counts after 4 frames in a row
+let candidate = "none";
+let candCount = 0;
+let stable = "none";
+
+// Beam (point spell)
+const BEAM_LENGTH = 3;
+const beam = new THREE.Mesh(
+  new THREE.PlaneGeometry(1, 0.04),
+  new THREE.MeshBasicMaterial({ color: 0xffee00 })
+);
+beam.visible = false;
+scene.add(beam);
+let lastBeamTime = 0;
+
 let score = 0;
 const targets = [];
 function spawnTarget() {
@@ -47,34 +62,58 @@ spawnTarget();
 spawnTarget();
 spawnTarget();
 
+function killTarget(i) {
+  scene.remove(targets[i]);
+  targets.splice(i, 1);
+  score++;
+  scoreLabel.textContent = "score: " + score;
+  spawnTarget();
+}
+
 function checkHits() {
   for (let i = targets.length - 1; i >= 0; i--) {
     for (const p of projectiles.projectiles) {
       if (p.mesh.position.distanceTo(targets[i].position) < 0.18) {
-        scene.remove(targets[i]);
-        targets.splice(i, 1);
-        score++;
-        scoreLabel.textContent = "score: " + score;
-        spawnTarget();
+        killTarget(i);
         break;
       }
     }
   }
 }
 
-// Direction your hand points: wrist (0) to middle fingertip (12).
-function aimVelocity(lm, angle = 0) {
-  const a = toWorld(lm[0]);
-  const b = toWorld(lm[12]);
+function distToSegment(px, py, ax, ay, bx, by) {
+  const abx = bx - ax;
+  const aby = by - ay;
+  const t = Math.max(0, Math.min(1, ((px - ax) * abx + (py - ay) * aby) / (abx * abx + aby * aby)));
+  return Math.hypot(px - (ax + t * abx), py - (ay + t * aby));
+}
+
+function checkBeamHits(ax, ay, dx, dy) {
+  const bx = ax + dx * BEAM_LENGTH;
+  const by = ay + dy * BEAM_LENGTH;
+  for (let i = targets.length - 1; i >= 0; i--) {
+    const t = targets[i].position;
+    if (distToSegment(t.x, t.y, ax, ay, bx, by) < 0.12) {
+      killTarget(i);
+    }
+  }
+}
+
+function aimDir(lm, from, to) {
+  const a = toWorld(lm[from]);
+  const b = toWorld(lm[to]);
   let dx = (b.x - a.x) * 320;
   let dy = (b.y - a.y) * 240;
   const len = Math.hypot(dx, dy) || 1;
-  dx /= len;
-  dy /= len;
+  return { dx: dx / len, dy: dy / len };
+}
+
+function aimVelocity(lm, angle = 0) {
+  const d = aimDir(lm, 0, 12);
   const c = Math.cos(angle);
   const s = Math.sin(angle);
-  const rx = dx * c - dy * s;
-  const ry = dx * s + dy * c;
+  const rx = d.dx * c - d.dy * s;
+  const ry = d.dx * s + d.dy * c;
   return { vx: (rx * 360) / 320, vy: (ry * 360) / 240 };
 }
 
@@ -83,22 +122,43 @@ async function main() {
   video.style.cssText += ";position:fixed;top:0;left:0;width:640px;height:480px";
   const handLandmarker = await loadHandModel();
   startTracking(video, handLandmarker, (landmarks) => {
+    const now = performance.now();
     const p = toWorld(landmarks[8]);
     ball.position.set(p.x, p.y, 0);
-    const g = classifyGesture(landmarks);
+
+    const raw = classifyGesture(landmarks);
+    if (raw === candidate) candCount++;
+    else {
+      candidate = raw;
+      candCount = 1;
+    }
+    if (candCount >= 4) stable = candidate;
+    const g = stable;
     label.textContent = g;
-    if (g === "fist") lastFistTime = performance.now();
-    if (g === "open" && performance.now() - lastFistTime < 600) {
+
+    if (raw === "fist") lastFistTime = now;
+    const afterFist = now - lastFistTime < 500;
+
+    if (g === "open" && now - lastFistTime < 600) {
       const v = aimVelocity(landmarks);
       projectiles.fire(p.x, p.y, v.vx, v.vy);
       lastFistTime = 0;
     }
-    if (g === "peace" && performance.now() - lastPeaceTime > 700) {
+    if (g === "peace" && !afterFist && now - lastPeaceTime > 700) {
       for (const angle of [-0.35, 0, 0.35]) {
         const v = aimVelocity(landmarks, angle);
         projectiles.fire(p.x, p.y, v.vx, v.vy);
       }
-      lastPeaceTime = performance.now();
+      lastPeaceTime = now;
+    }
+    if (g === "point" && !afterFist) {
+      const d = aimDir(landmarks, 5, 8);
+      beam.scale.x = BEAM_LENGTH;
+      beam.position.set(p.x + (d.dx * BEAM_LENGTH) / 2, p.y + (d.dy * BEAM_LENGTH) / 2, 0);
+      beam.rotation.z = Math.atan2(d.dy, d.dx);
+      beam.visible = true;
+      lastBeamTime = now;
+      checkBeamHits(p.x, p.y, d.dx, d.dy);
     }
   });
   let last = performance.now();
@@ -106,6 +166,7 @@ async function main() {
     const now = performance.now();
     projectiles.update((now - last) / 1000);
     checkHits();
+    if (now - lastBeamTime > 400) beam.visible = false;
     last = now;
     renderer.render(scene, camera);
     requestAnimationFrame(draw);
