@@ -25,6 +25,21 @@ let mana = 1;
 let timeLeft = 60;
 let highScore = Number(localStorage.getItem("highScore")) || 0;
 let gameOver = false;
+const spinStyle = document.createElement("style");
+spinStyle.textContent = "@keyframes spin{to{transform:rotate(360deg)}}";
+document.head.appendChild(spinStyle);
+const loadScreen = document.createElement("div");
+loadScreen.style.cssText = "position:fixed;top:0;left:0;width:100%;height:100%;background:#0a0a1a;z-index:1000;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:sans-serif;color:white";
+loadScreen.innerHTML = "<div style='font-size:48px;font-weight:bold;margin-bottom:30px'>Spell Caster</div>";
+const spinner = document.createElement("div");
+spinner.style.cssText = "width:50px;height:50px;border:6px solid #333;border-top-color:#00ccff;border-radius:50%;animation:spin 1s linear infinite;margin-bottom:20px";
+const loadText = document.createElement("div");
+loadText.style.cssText = "font-size:22px;margin-bottom:20px";
+const startBtn = document.createElement("button");
+startBtn.textContent = "START";
+startBtn.style.cssText = "display:none;font-size:28px;padding:12px 50px;border:none;border-radius:8px;background:#00ccff;color:#000;cursor:pointer";
+loadScreen.append(spinner, loadText, startBtn);
+document.body.appendChild(loadScreen);
 
 const timerLabel = document.createElement("div");
 timerLabel.style.cssText = "position:fixed;top:10px;left:10px;font:28px sans-serif;color:white;background:black;padding:4px 12px";
@@ -167,9 +182,17 @@ function aimVelocity(lm, angle = 0) {
 }
 
 async function main() {
+    loadText.textContent = "Allow the camera when asked...";
   const video = await startCamera();
   video.style.cssText += `;position:fixed;top:${H + 20}px;left:${W + 20}px;width:240px;height:180px`;
+    loadText.textContent = "Loading hand tracking...";
   const handLandmarker = await loadHandModel();
+  spinner.style.display = "none";
+  loadText.textContent = "Ready! Point with your index finger to cast the beam.";
+  startBtn.style.display = "block";
+  await new Promise((r) => { startBtn.onclick = r; });
+  loadScreen.style.display = "none";
+  startMusic();
   startTracking(video, handLandmarker, (landmarks) => {
     if (gameOver) return;
     const now = performance.now();
