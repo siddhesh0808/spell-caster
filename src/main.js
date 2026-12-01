@@ -189,17 +189,17 @@ async function main() {
     if (raw === "fist") lastFistTime = now;
     const afterFist = now - lastFistTime < 500;
 
-    if (g === "rock" && now > slowUntil && mana >= 0.3) {
+    if (false) {
       mana -= 0.3;
       slowUntil = now + 4000;
     }
-    if (g === "open" && now - lastFistTime < 600 && mana >= 0.1) {
+    if (false) {
       mana -= 0.1;
       const v = aimVelocity(landmarks);
       projectiles.fire(p.x, p.y, v.vx, v.vy);
       lastFistTime = 0;
     }
-    if (g === "peace" && !afterFist && now - lastPeaceTime > 700 && mana >= 0.25) {
+    if (false) {
       mana -= 0.25;
       for (const angle of [-0.35, 0, 0.35]) {
         const v = aimVelocity(landmarks, angle);
@@ -207,7 +207,7 @@ async function main() {
       }
       lastPeaceTime = now;
     }
-    if (g === "point" && !afterFist && mana > 0.02) {
+    if (g === "point" && mana > 0.02) {
       const d = aimDir(landmarks, 5, 8);
       beam.scale.x = BEAM_LENGTH;
       beam.position.set(p.x + (d.dx * BEAM_LENGTH) / 2, p.y + (d.dy * BEAM_LENGTH) / 2, 0);
