@@ -7,17 +7,20 @@ import { createHud } from "./ui/hud.js";
 import { createTargets } from "./world/targets.js";
 import { createTrail } from "./vfx/trail.js";
 import { createExplosions } from "./vfx/explosion.js";
+import { createTopHud } from "./ui/topHud.js";
 import { createWorld } from "./world/background.js";
 
 const W = 800;
 const H = 600;
 
 const renderer = new THREE.WebGLRenderer({ alpha: true });
-renderer.setSize(W, H);
-renderer.domElement.style.cssText = "position:fixed;top:0;left:0;pointer-events:none";
+renderer.setSize(W, H, false);
+renderer.domElement.style.cssText = "pointer-events:none";
+renderer.domElement.classList.add("stage");
 document.body.appendChild(renderer.domElement);
 
 const hud = createHud();
+const topHud = createTopHud();
 const oldHud = document.getElementById("hud");
 if (oldHud) oldHud.style.display = "none";
 
@@ -29,17 +32,20 @@ let gameOver = false;
 const timerLabel = document.createElement("div");
 timerLabel.style.cssText = "position:fixed;top:10px;left:10px;font:28px sans-serif;color:white;background:black;padding:4px 12px";
 timerLabel.textContent = "time: 60";
+timerLabel.style.display = "none";
 document.body.appendChild(timerLabel);
 
 const overScreen = document.createElement("div");
-overScreen.style.cssText = `position:fixed;top:0;left:0;width:${W}px;height:${H}px;display:none;align-items:center;justify-content:center;text-align:center;font:40px sans-serif;color:white;background:rgba(0,0,0,0.75);cursor:pointer;z-index:100`;
+overScreen.style.cssText = `display:none;align-items:center;justify-content:center;text-align:center;font:40px sans-serif;color:white;background:rgba(0,0,0,0.75);cursor:pointer;z-index:100`;
 overScreen.onclick = () => location.reload();
 document.body.appendChild(overScreen);
+overScreen.classList.add("stage");
 
 // ---------- Right side panel ----------
 const panel = document.createElement("div");
 panel.style.cssText = `position:fixed;top:0;left:${W + 20}px;width:300px;font:16px sans-serif;color:white`;
 document.body.appendChild(panel);
+panel.style.display = "none";
 
 function box(html) {
   const d = document.createElement("div");
@@ -114,6 +120,7 @@ scene.add(beam);
 let lastBeamTime = 0;
 
 let score = 0;
+let hits = 0, shots = 0, combo = 0, lastHitTime = 0;
 const explosions = createExplosions(scene);
 const targets = createTargets(scene, 3, (x, y) => explosions.burst(x, y));
 const trail = createTrail(scene);
@@ -121,6 +128,9 @@ const world = createWorld(scene);
 
 function onHit() {
   score++;
+  hits++;
+  combo++;
+  lastHitTime = performance.now();
   hud.setScore(score);
   scoreBox.textContent = "score: " + score;
 }
@@ -168,7 +178,7 @@ function aimVelocity(lm, angle = 0) {
 
 async function main() {
   const video = await startCamera();
-  video.style.cssText += `;position:fixed;top:${H + 20}px;left:${W + 20}px;width:240px;height:180px`;
+  video.style.cssText += ";position:fixed;bottom:10px;right:10px;width:240px;height:180px;z-index:60";
   const handLandmarker = await loadHandModel();
   startTracking(video, handLandmarker, (landmarks) => {
     if (gameOver) return;
@@ -195,12 +205,14 @@ async function main() {
     }
     if (g === "open" && now - lastFistTime < 600 && mana >= 0.1) {
       mana -= 0.1;
+      shots++;
       const v = aimVelocity(landmarks);
       projectiles.fire(p.x, p.y, v.vx, v.vy);
       lastFistTime = 0;
     }
     if (g === "peace" && !afterFist && now - lastPeaceTime > 700 && mana >= 0.25) {
       mana -= 0.25;
+      shots++;
       for (const angle of [-0.35, 0, 0.35]) {
         const v = aimVelocity(landmarks, angle);
         projectiles.fire(p.x, p.y, v.vx, v.vy);
@@ -226,6 +238,8 @@ async function main() {
     targets.update(dt, now < slowUntil ? 0.2 : 1);
     trail.update(dt, projectiles.projectiles);
     explosions.update(dt);
+    if (now - lastHitTime > 2500) combo = 0;
+    topHud.update({ score, time: timeLeft, hits, shots, combo });
     world.update(dt);
     hud.setBar(0, 1 - (now - lastFistTime) / 600);
     hud.setBar(1, (now - lastPeaceTime) / 700);
