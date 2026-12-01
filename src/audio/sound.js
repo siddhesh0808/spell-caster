@@ -1,4 +1,6 @@
 let ctx = null;
+let muted = false;
+
 function getCtx() {
   if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
   if (ctx.state === "suspended") ctx.resume();
@@ -7,7 +9,22 @@ function getCtx() {
 window.addEventListener("click", getCtx);
 window.addEventListener("keydown", getCtx);
 
+const music = new Audio("/audio/music.mp3");
+music.loop = true;
+music.volume = 0.3;
+
+export function startMusic() {
+  if (!muted) music.play().catch(() => {});
+}
+
+export function toggleMute() {
+  muted = !muted;
+  if (muted) music.pause();
+  else music.play().catch(() => {});
+}
+
 function tone(freq, endFreq, dur, type = "sine", vol = 0.15, delay = 0) {
+  if (muted) return;
   const c = getCtx();
   const t0 = c.currentTime + delay;
   const o = c.createOscillator();
