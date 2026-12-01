@@ -7,31 +7,26 @@ import { createHud } from "./ui/hud.js";
 import { createTargets } from "./world/targets.js";
 import { createTrail } from "./vfx/trail.js";
 import { createExplosions } from "./vfx/explosion.js";
+import { createTopHud } from "./ui/topHud.js";
 import { createWorld } from "./world/background.js";
 import { sfx, startMusic, toggleMute } from "./audio/sound.js";
 
-document.body.style.margin = "0";
-document.body.style.overflow = "hidden";
-document.body.style.background = "#0a0a1a";
+const W = 800;
+const H = 600;
 
 const renderer = new THREE.WebGLRenderer({ alpha: true });
-renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.domElement.style.cssText = "position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none";
+renderer.setSize(W, H, false);
+renderer.domElement.style.cssText = "pointer-events:none";
+renderer.domElement.classList.add("stage");
 document.body.appendChild(renderer.domElement);
-window.addEventListener("resize", () => {
-  renderer.setSize(window.innerWidth, window.innerHeight);
-});
 
 const hud = createHud();
+const topHud = createTopHud();
 const oldHud = document.getElementById("hud");
 if (oldHud) oldHud.style.display = "none";
 
 window.addEventListener("keydown", (e) => {
   if (e.key === "m" || e.key === "M") toggleMute();
-  if (e.key === "f" || e.key === "F") {
-    if (document.fullscreenElement) document.exitFullscreen();
-    else document.documentElement.requestFullscreen();
-  }
 });
 
 let mana = 1;
@@ -57,33 +52,37 @@ startBtn.style.cssText = "display:none;font-size:28px;padding:12px 50px;border:n
 loadScreen.append(spinner, loadText, startBtn);
 document.body.appendChild(loadScreen);
 
-// ---------- Overlay HUD (on top of the game) ----------
+// ---------- Timer and game over ----------
 const timerLabel = document.createElement("div");
-timerLabel.style.cssText = "position:fixed;top:12px;left:12px;font:28px sans-serif;color:white;background:rgba(0,0,0,0.55);padding:4px 14px;border-radius:8px;pointer-events:none;z-index:40";
+timerLabel.style.cssText = "position:fixed;top:10px;left:10px;font:28px sans-serif;color:white;background:black;padding:4px 12px";
 timerLabel.textContent = "time: 60";
+timerLabel.style.display = "none";
 document.body.appendChild(timerLabel);
 
 const overScreen = document.createElement("div");
-overScreen.style.cssText = "position:fixed;top:0;left:0;width:100%;height:100%;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;font:44px sans-serif;color:white;background:rgba(0,0,0,0.75);cursor:pointer;z-index:100";
+overScreen.style.cssText = `display:none;align-items:center;justify-content:center;text-align:center;font:40px sans-serif;color:white;background:rgba(0,0,0,0.75);cursor:pointer;z-index:100`;
 overScreen.onclick = () => location.reload();
 document.body.appendChild(overScreen);
+overScreen.classList.add("stage");
 
+// ---------- Right side panel ----------
 const panel = document.createElement("div");
-panel.style.cssText = "position:fixed;top:12px;right:12px;width:280px;font:16px sans-serif;color:white;pointer-events:none;z-index:40";
+panel.style.cssText = `position:fixed;top:0;left:${W + 20}px;width:300px;font:16px sans-serif;color:white`;
 document.body.appendChild(panel);
+panel.style.display = "none";
 
 function box(html) {
   const d = document.createElement("div");
-  d.style.cssText = "background:rgba(20,20,42,0.7);border:1px solid #2a2a4a;border-radius:8px;padding:8px 12px;margin-bottom:8px";
+  d.style.cssText = "background:#14142a;border:1px solid #2a2a4a;border-radius:8px;padding:10px 12px;margin-bottom:10px";
   d.innerHTML = html;
   panel.appendChild(d);
   return d;
 }
 
 const gestureBox = box("gesture: none");
-gestureBox.style.fontSize = "20px";
+gestureBox.style.fontSize = "22px";
 const scoreBox = box("score: 0");
-scoreBox.style.fontSize = "20px";
+scoreBox.style.fontSize = "22px";
 const manaBox = box("mana");
 const manaBar = document.createElement("div");
 manaBar.style.cssText = "margin-top:6px;width:100%;height:14px;background:#333";
@@ -93,9 +92,9 @@ manaBar.appendChild(manaFill);
 manaBox.appendChild(manaBar);
 
 const beamBox = box(
-  "<b style='font-size:18px'>Beam</b><br>" +
+  "<b style='font-size:20px'>Beam</b><br>" +
   "<span style='color:#66ccff'>Point with your index finger only</span><br>" +
-  "<small style='color:#bbb'>Laser that kills targets it touches. Drains mana while held. M = mute, F = full screen.</small>"
+  "<small style='color:#aaa'>Laser that kills targets it touches. Drains mana while held.</small>"
 );
 
 function setGesture(g) {
@@ -132,6 +131,7 @@ scene.add(beam);
 let lastBeamTime = 0;
 
 let score = 0;
+let hits = 0, shots = 0, combo = 0, lastHitTime = 0;
 const explosions = createExplosions(scene);
 const targets = createTargets(scene, 3, (x, y) => explosions.burst(x, y));
 const trail = createTrail(scene);
@@ -139,6 +139,9 @@ const world = createWorld(scene);
 
 function onHit() {
   score++;
+  hits++;
+  combo++;
+  lastHitTime = performance.now();
   hud.setScore(score);
   scoreBox.textContent = "score: " + score;
   sfx.hit();
@@ -163,12 +166,11 @@ function checkBeamHits(ax, ay, dx, dy) {
   }
 }
 
-// Direction in game space (the game fills the window, so no pixel scaling needed)
 function aimDir(lm, from, to) {
   const a = toWorld(lm[from]);
   const b = toWorld(lm[to]);
-  const dx = b.x - a.x;
-  const dy = b.y - a.y;
+  const dx = (b.x - a.x) * 400;
+  const dy = (b.y - a.y) * 300;
   const len = Math.hypot(dx, dy) || 1;
   return { dx: dx / len, dy: dy / len };
 }
@@ -176,11 +178,11 @@ function aimDir(lm, from, to) {
 async function main() {
   loadText.textContent = "Allow the camera when asked...";
   const video = await startCamera();
-  video.style.cssText += ";position:fixed;bottom:12px;left:12px;width:230px;height:172px;z-index:50;border:2px solid #00ccff;border-radius:8px";
+  video.style.cssText += ";position:fixed;bottom:10px;right:10px;width:240px;height:180px;z-index:60";
   loadText.textContent = "Loading hand tracking...";
   const handLandmarker = await loadHandModel();
   spinner.style.display = "none";
-  loadText.textContent = "Ready! Point with your index finger to cast the beam. M = mute, F = full screen.";
+  loadText.textContent = "Ready! Point with your index finger to cast the beam. Press M to mute.";
   startBtn.style.display = "block";
   await new Promise((r) => { startBtn.onclick = r; });
   loadScreen.style.display = "none";
@@ -210,7 +212,6 @@ async function main() {
       beam.visible = true;
       lastBeamTime = now;
       sfx.beam();
-  
       checkBeamHits(p.x, p.y, d.dx, d.dy);
     }
   });
@@ -223,13 +224,15 @@ async function main() {
     targets.update(dt);
     trail.update(dt, projectiles.projectiles);
     explosions.update(dt);
+    if (now - lastHitTime > 2500) combo = 0;
+    topHud.update({ score, time: timeLeft, hits, shots, combo });
     world.update(dt);
     const firing = now - lastBeamTime < 200;
-if (firing) mana = Math.max(0, mana - dt * 0.3);
-else mana = Math.min(1, mana + dt * 0.15);
-if (mana <= 0) exhausted = true;
-if (exhausted && mana >= 0.3) exhausted = false;
-if (exhausted) beam.visible = false;
+    if (firing) mana = Math.max(0, mana - dt * 0.3);
+    else mana = Math.min(1, mana + dt * 0.15);
+    if (mana <= 0) exhausted = true;
+    if (exhausted && mana >= 0.3) exhausted = false;
+    if (exhausted) beam.visible = false;
     manaFill.style.width = mana * 100 + "%";
     if (!gameOver) {
       timeLeft -= dt;
