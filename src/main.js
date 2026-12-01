@@ -7,6 +7,7 @@ import { createHud } from "./ui/hud.js";
 import { createTargets } from "./world/targets.js";
 import { createTrail } from "./vfx/trail.js";
 import { createExplosions } from "./vfx/explosion.js";
+import { createWorld } from "./world/background.js";
 
 const W = 800;
 const H = 600;
@@ -116,6 +117,7 @@ let score = 0;
 const explosions = createExplosions(scene);
 const targets = createTargets(scene, 3, (x, y) => explosions.burst(x, y));
 const trail = createTrail(scene);
+const world = createWorld(scene);
 
 function onHit() {
   score++;
@@ -166,7 +168,7 @@ function aimVelocity(lm, angle = 0) {
 
 async function main() {
   const video = await startCamera();
-  video.style.cssText += `;position:fixed;top:0;left:0;width:${W}px;height:${H}px`;
+  video.style.cssText += `;position:fixed;top:${H + 20}px;left:${W + 20}px;width:240px;height:180px`;
   const handLandmarker = await loadHandModel();
   startTracking(video, handLandmarker, (landmarks) => {
     if (gameOver) return;
@@ -224,6 +226,7 @@ async function main() {
     targets.update(dt, now < slowUntil ? 0.2 : 1);
     trail.update(dt, projectiles.projectiles);
     explosions.update(dt);
+    world.update(dt);
     hud.setBar(0, 1 - (now - lastFistTime) / 600);
     hud.setBar(1, (now - lastPeaceTime) / 700);
     mana = Math.min(1, mana + dt * 0.15);
