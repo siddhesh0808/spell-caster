@@ -35,6 +35,7 @@ window.addEventListener("keydown", (e) => {
 });
 
 let mana = 1;
+let exhausted = false;
 let timeLeft = 60;
 let highScore = Number(localStorage.getItem("highScore")) || 0;
 let gameOver = false;
@@ -201,7 +202,7 @@ async function main() {
     const g = stable;
     setGesture(g);
 
-    if (g === "point" && mana > 0.02) {
+    if (g === "point" && !exhausted) {
       const d = aimDir(landmarks, 5, 8);
       beam.scale.x = BEAM_LENGTH;
       beam.position.set(p.x + (d.dx * BEAM_LENGTH) / 2, p.y + (d.dy * BEAM_LENGTH) / 2, 0);
@@ -209,7 +210,7 @@ async function main() {
       beam.visible = true;
       lastBeamTime = now;
       sfx.beam();
-      mana = Math.max(0, mana - 0.012);
+  
       checkBeamHits(p.x, p.y, d.dx, d.dy);
     }
   });
@@ -223,7 +224,12 @@ async function main() {
     trail.update(dt, projectiles.projectiles);
     explosions.update(dt);
     world.update(dt);
-    mana = Math.min(1, mana + dt * 0.15);
+    const firing = now - lastBeamTime < 200;
+if (firing) mana = Math.max(0, mana - dt * 0.3);
+else mana = Math.min(1, mana + dt * 0.15);
+if (mana <= 0) exhausted = true;
+if (exhausted && mana >= 0.3) exhausted = false;
+if (exhausted) beam.visible = false;
     manaFill.style.width = mana * 100 + "%";
     if (!gameOver) {
       timeLeft -= dt;
