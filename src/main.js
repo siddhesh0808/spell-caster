@@ -9,6 +9,7 @@ import { createHud } from "./ui/hud.js";
 import { createTargets } from "./world/targets.js";
 import { createTrail } from "./vfx/trail.js";
 import { createExplosions } from "./vfx/explosion.js";
+import { makeFireMesh, createSparks } from "./vfx/fireball.js";
 import { createTopHud } from "./ui/topHud.js";
 import { createWorld } from "./world/background.js";
 import { sfx, startMusic, toggleMute } from "./audio/sound.js";
@@ -125,14 +126,7 @@ let stable = "none";
 let handX = 0;
 
 // ---------- Fireball ----------
-const fireGeo = new THREE.SphereGeometry(1, 24, 24);
-function makeFireMesh() {
-  const m = new THREE.Mesh(fireGeo, new THREE.MeshBasicMaterial({ color: 0xff5500 }));
-  const core = new THREE.Mesh(fireGeo, new THREE.MeshBasicMaterial({ color: 0xffdd33 }));
-  core.scale.setScalar(0.55);
-  m.add(core);
-  return m;
-}
+
 const chargeBall = makeFireMesh();
 chargeBall.visible = false;
 scene.add(chargeBall);
@@ -224,6 +218,7 @@ function releaseFireball() {
 let score = 0;
 let hits = 0, shots = 0, combo = 0, lastHitTime = 0;
 const explosions = createExplosions(scene);
+const sparks = createSparks(scene);
 const targets = createTargets(scene, 3, (x, y) => explosions.burst(x, y));
 const trail = createTrail(scene);
 const world = createWorld(scene);
@@ -248,6 +243,7 @@ function updateFireballs(dt) {
     f.mesh.position.y += f.vy * dt;
     const px = f.mesh.position.x;
     const py = f.mesh.position.y;
+    sparks.emit(px, py, f.r, f.vx, f.vy);
 
     let touched = false;
     for (const t of targets.targets) {
@@ -267,6 +263,7 @@ function updateFireballs(dt) {
         }
       }
       explosions.burst(px, py);
+      sparks.burst(px, py);
     }
     if (touched || f.life > 2.5 || Math.abs(px) > 1.5 || Math.abs(py) > 1.5) {
       scene.remove(f.mesh);
@@ -364,6 +361,7 @@ async function main() {
     targets.update(dt);
     trail.update(dt, projectiles.projectiles);
     explosions.update(dt);
+    sparks.update(dt);
     updateFireballs(dt);
     if (now - lastHitTime > 2500) combo = 0;
     topHud.update({ score, time: timeLeft, hits, shots, combo, mana });
@@ -375,6 +373,7 @@ async function main() {
       const a = computeAim(0);
       chargeBall.scale.setScalar(chargeRadius());
       chargeBall.position.set(a.x, a.y, 0);
+      sparks.emit(a.x, a.y, chargeRadius(), 0, 0);
       const pos = aimLine.geometry.attributes.position;
       pos.setXYZ(0, a.x, a.y, 0);
       pos.setXYZ(1, a.x + a.dx * 0.4, a.y + a.dy * 0.4, 0);
