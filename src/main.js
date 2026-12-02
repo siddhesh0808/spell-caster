@@ -13,6 +13,7 @@ import { makeFireMesh, createSparks } from "./vfx/fireball.js";
 import { createTopHud } from "./ui/topHud.js";
 import { createWorld } from "./world/background.js";
 import { sfx, startMusic, toggleMute } from "./audio/sound.js";
+import { showMenu } from "./ui/menu.js";
 
 const W = 800;
 const H = 600;
@@ -68,7 +69,7 @@ document.body.appendChild(comboLabel);
 
 const overScreen = document.createElement("div");
 overScreen.style.cssText = `display:none;align-items:center;justify-content:center;text-align:center;font:40px sans-serif;color:white;background:rgba(0,0,0,0.75);cursor:pointer;z-index:100`;
-overScreen.onclick = () => location.reload();
+overScreen.onclick = () => startRound();
 document.body.appendChild(overScreen);
 overScreen.classList.add("stage");
 
@@ -154,6 +155,7 @@ let lastPointTime = 0;
 let needRelease = false;
 let moveHist = [];
 let missFrames = 0;
+let last = 0;
 
 const FIRE_SPEED = 2.0;
 const MAX_CHARGE_RADIUS = 0.3;
@@ -324,7 +326,34 @@ shake = Math.max(shake, 0.03 + f.r * 0.2);
     }
   }
 }
-
+let spell = "fireball";
+async function startRound() {
+  overScreen.style.display = "none";
+  gameOver = true;
+  spell = await showMenu();
+  for (const f of fireballs) scene.remove(f.mesh);
+  fireballs.length = 0;
+  cancelCharge();
+  score = 0;
+  hits = 0;
+  shots = 0;
+  combo = 0;
+  lastHitTime = 0;
+  timeLeft = 60;
+  mana = 1;
+  exhausted = false;
+  needRelease = false;
+  shake = 0;
+  slowUntil = 0;
+  stable = "none";
+  candidate = "none";
+  candCount = 0;
+  comboLabel.style.opacity = "0";
+  hud.setScore(0);
+  scoreBox.textContent = "score: 0";
+  last = performance.now();
+  gameOver = false;
+}
 function aimDir(lm, from, to) {
   const a = toWorld(lm[from]);
   const b = toWorld(lm[to]);
@@ -346,6 +375,7 @@ async function main() {
   await new Promise((r) => { startBtn.onclick = r; });
   loadScreen.style.display = "none";
   startMusic();
+    await startRound();
 
   startTracking(video, handLandmarker, (landmarks) => {
     if (gameOver) return;
@@ -406,7 +436,7 @@ async function main() {
     }
   });
 
-  let last = performance.now();
+  last = performance.now();
   function draw() {
     const now = performance.now();
     const realDt = (now - last) / 1000;
