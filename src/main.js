@@ -2,7 +2,6 @@ import * as THREE from "three";
 import { startCamera, loadHandModel, startTracking } from "./vision/tracker.js";
 import { toWorld } from "./vision/mapper.js";
 import { getHandPose } from "./vision/handPose.js";
-import { drawDebug } from "./vision/debugView.js";
 import { classifyGesture } from "./gestures/classifier.js";
 import { createProjectileManager } from "./spells/projectileManager.js";
 import { createHud } from "./ui/hud.js";
@@ -10,10 +9,10 @@ import { createTargets } from "./world/targets.js";
 import { createTrail } from "./vfx/trail.js";
 import { createExplosions } from "./vfx/explosion.js";
 import { makeFireMesh, createSparks } from "./vfx/fireball.js";
-import { createHand } from "./vfx/hand.js";
 import { createTopHud } from "./ui/topHud.js";
 import { createWorld } from "./world/background.js";
 import { sfx, startMusic, toggleMute } from "./audio/sound.js";
+import { showMenu } from "./ui/menu.js";
 
 const W = 800;
 const H = 600;
@@ -66,9 +65,10 @@ const comboLabel = document.createElement("div");
 comboLabel.style.cssText = "position:fixed;top:18%;left:50%;transform:translateX(-50%);font:bold 64px sans-serif;color:#ffdd33;text-shadow:0 0 12px #ff6600,0 0 4px #000;z-index:70;pointer-events:none;opacity:0;transition:opacity 0.3s";
 document.body.appendChild(comboLabel);
 
+
 const overScreen = document.createElement("div");
 overScreen.style.cssText = `display:none;align-items:center;justify-content:center;text-align:center;font:40px sans-serif;color:white;background:rgba(0,0,0,0.75);cursor:pointer;z-index:100`;
-overScreen.onclick = () => location.reload();
+overScreen.onclick = () => startRound();
 document.body.appendChild(overScreen);
 overScreen.classList.add("stage");
 
@@ -128,16 +128,12 @@ let candidate = "none";
 let candCount = 0;
 let stable = "none";
 let handX = 0;
-let lastPx = 0, lastPy = 0, lastSeen = 0;
 
 // ---------- Fireball ----------
 
 const chargeBall = makeFireMesh();
 chargeBall.visible = false;
 scene.add(chargeBall);
-
-// Virtual hand: empty at start, holds the charging fireball, throws on release
-const hand = createHand(scene);
 
 // Aim line: shows where the fireball will go
 const aimLine = new THREE.Line(
@@ -158,6 +154,7 @@ let lastPointTime = 0;
 let needRelease = false;
 let moveHist = [];
 let missFrames = 0;
+let last = 0;
 
 const FIRE_SPEED = 2.0;
 const MAX_CHARGE_RADIUS = 0.3;
@@ -206,11 +203,10 @@ function releaseFireball() {
     return;
   }
   const a = computeAim(100);
-  const palm = hand.palm();
   const r = chargeRadius();
   const mesh = makeFireMesh();
   mesh.scale.setScalar(r);
-  mesh.position.set(palm.x, palm.y, 0);
+  mesh.position.set(a.x, a.y, 0);
   scene.add(mesh);
   fireballs.push({
     mesh,
@@ -222,7 +218,6 @@ function releaseFireball() {
   });
   shots++;
   sfx.bolt();
-  hand.throwBall(a.dx, a.dy);
   cancelCharge();
 }
 
@@ -235,7 +230,6 @@ const sparks = createSparks(scene);
 const targets = createTargets(scene, 3, (x, y) => explosions.burst(x, y));
 const trail = createTrail(scene);
 const world = createWorld(scene);
-
 function floatText(text, x, y, color) {
   const v = new THREE.Vector3(x, y, 0).project(camera);
   const r = renderer.domElement.getBoundingClientRect();
@@ -257,7 +251,7 @@ function onHit(kind, x, y) {
     timeLeft = Math.max(0, timeLeft - 3);
     combo = 0;
     comboLabel.textContent = "BOMB! -3s";
-    floatText("-3s", x, y, "#ff4444");
+        floatText("-3s", x, y, "#ff4444");
     comboLabel.style.opacity = "1";
     sfx.hit();
     return;
@@ -277,7 +271,7 @@ function onHit(kind, x, y) {
     comboLabel.style.opacity = "1";
   }
   score += points;
-  floatText("+" + points, x, y, kind === "golden" ? "#ffdd33" : "#ffffff");
+    floatText("+" + points, x, y, kind === "golden" ? "#ffdd33" : "#ffffff");
   hud.setScore(score);
   scoreBox.textContent = "score: " + score;
   sfx.hit();
@@ -318,7 +312,7 @@ function updateFireballs(dt) {
       }
       explosions.burst(px, py);
       sparks.burst(px, py);
-      shake = Math.max(shake, 0.03 + f.r * 0.2);
+shake = Math.max(shake, 0.03 + f.r * 0.2);
       if (kills >= 2) {
         timeLeft = Math.min(99, timeLeft + (kills - 1));
         slowUntil = performance.now() + 400;
@@ -331,7 +325,34 @@ function updateFireballs(dt) {
     }
   }
 }
-
+let spell = "fireball";
+async function startRound() {
+  overScreen.style.display = "none";
+  gameOver = true;
+  spell = await showMenu();
+  for (const f of fireballs) scene.remove(f.mesh);
+  fireballs.length = 0;
+  cancelCharge();
+  score = 0;
+  hits = 0;
+  shots = 0;
+  combo = 0;
+  lastHitTime = 0;
+  timeLeft = 60;
+  mana = 1;
+  exhausted = false;
+  needRelease = false;
+  shake = 0;
+  slowUntil = 0;
+  stable = "none";
+  candidate = "none";
+  candCount = 0;
+  comboLabel.style.opacity = "0";
+  hud.setScore(0);
+  scoreBox.textContent = "score: 0";
+  last = performance.now();
+  gameOver = false;
+}
 function aimDir(lm, from, to) {
   const a = toWorld(lm[from]);
   const b = toWorld(lm[to]);
@@ -353,6 +374,7 @@ async function main() {
   await new Promise((r) => { startBtn.onclick = r; });
   loadScreen.style.display = "none";
   startMusic();
+    await startRound();
 
   startTracking(video, handLandmarker, (landmarks) => {
     if (gameOver) return;
@@ -360,10 +382,6 @@ async function main() {
     const p = toWorld(landmarks[8]);
     ball.position.set(p.x, p.y, 0);
     handX = p.x;
-    lastPx = p.x;
-    lastPy = p.y;
-    lastSeen = now;
-    drawDebug(landmarks);
 
     const raw = classifyGesture(landmarks);
     if (raw === candidate) candCount++;
@@ -416,7 +434,7 @@ async function main() {
     }
   });
 
-  let last = performance.now();
+  last = performance.now();
   function draw() {
     const now = performance.now();
     const realDt = (now - last) / 1000;
@@ -436,14 +454,12 @@ async function main() {
       charge += dt;
       mana = Math.max(0, mana - dt * 0.25);
       const a = computeAim(0);
-      hand.update(realDt, { x: a.x, y: a.y, dx: a.dx, dy: a.dy, charging: true, radius: chargeRadius(), seen: true });
-      const palm = hand.palm();
       chargeBall.scale.setScalar(chargeRadius());
-      chargeBall.position.set(palm.x, palm.y, 0.16);
-      sparks.emit(palm.x, palm.y, chargeRadius(), 0, 0);
+      chargeBall.position.set(a.x, a.y, 0);
+      sparks.emit(a.x, a.y, chargeRadius(), 0, 0);
       const pos = aimLine.geometry.attributes.position;
-      pos.setXYZ(0, palm.x, palm.y, 0);
-      pos.setXYZ(1, palm.x + a.dx * 0.4, palm.y + a.dy * 0.4, 0);
+      pos.setXYZ(0, a.x, a.y, 0);
+      pos.setXYZ(1, a.x + a.dx * 0.4, a.y + a.dy * 0.4, 0);
       pos.needsUpdate = true;
       sfx.beam();
       if (charge >= MAX_CHARGE_TIME || mana <= 0) {
@@ -455,7 +471,6 @@ async function main() {
       }
     } else {
       mana = Math.min(1, mana + dt * 0.15);
-      hand.update(realDt, { x: lastPx, y: lastPy, dx: 0, dy: 1, charging: false, radius: 0.05, seen: now - lastSeen < 400 });
     }
     if (exhausted && mana >= 0.3) exhausted = false;
     manaFill.style.width = mana * 100 + "%";
@@ -477,7 +492,7 @@ async function main() {
     }
     last = now;
     renderer.render(scene, camera);
-    camera.position.x = (Math.random() - 0.5) * 2 * shake;
+        camera.position.x = (Math.random() - 0.5) * 2 * shake;
     camera.position.y = -0.35 + (Math.random() - 0.5) * 2 * shake;
     shake = Math.max(0, shake - realDt * 0.4);
     requestAnimationFrame(draw);

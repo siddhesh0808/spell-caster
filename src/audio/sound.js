@@ -1,3 +1,5 @@
+console.log("sound.js loaded");
+
 let ctx = null;
 let muted = false;
 
@@ -6,21 +8,41 @@ function getCtx() {
   if (ctx.state === "suspended") ctx.resume();
   return ctx;
 }
-window.addEventListener("click", getCtx);
-window.addEventListener("keydown", getCtx);
 
-const music = new Audio("/audio/music.mp3");
+const music = new Audio("/background_music.mp3");
 music.loop = true;
-music.volume = 0.3;
+music.volume = 1;
+music.addEventListener("error", () => console.error("MUSIC FILE NOT FOUND:", music.src));
+
+let musicOn = false;
 
 export function startMusic() {
-  if (!muted) music.play().catch(() => {});
+  if (muted || musicOn) return;
+  music
+    .play()
+    .then(() => {
+      musicOn = true;
+      console.log("MUSIC PLAYING");
+    })
+    .catch((e) => console.error("MUSIC BLOCKED:", e.name, e.message));
 }
+
+// every click or key tries to start the music until it works
+function unlock() {
+  getCtx();
+  startMusic();
+}
+window.addEventListener("click", unlock);
+window.addEventListener("keydown", unlock);
 
 export function toggleMute() {
   muted = !muted;
-  if (muted) music.pause();
-  else music.play().catch(() => {});
+  if (muted) {
+    music.pause();
+    musicOn = false;
+  } else {
+    startMusic();
+  }
 }
 
 function tone(freq, endFreq, dur, type = "sine", vol = 0.15, delay = 0) {

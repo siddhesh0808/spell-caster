@@ -10,7 +10,7 @@ export async function startCamera() {
     video: { width: 640, height: 480, frameRate: 30 },
   });
   video.srcObject = stream;
-    video.style.transform = "scaleX(-1)";
+  video.style.transform = "scaleX(-1)";
   return video;
 }
 
@@ -32,32 +32,14 @@ export async function loadHandModel() {
 
 export function startTracking(video, handLandmarker, onHand) {
   let lastTime = -1;
-  // TEMPORARY test display
-  const dbg = document.createElement("div");
-  dbg.style.cssText = "position:fixed;bottom:200px;right:10px;z-index:9999;background:black;color:lime;font:16px monospace;padding:4px 8px";
-  document.body.appendChild(dbg);
-  let count = 0;
-  let worst = 0;
-  let lastReport = performance.now();
 
   function loop() {
     if (video.readyState >= 2 && video.currentTime !== lastTime) {
       lastTime = video.currentTime;
-      const t0 = performance.now();
       const result = handLandmarker.detectForVideo(video, performance.now());
-      const ms = performance.now() - t0;
-      count++;
-      worst = Math.max(worst, ms);
       if (result.landmarks.length > 0) {
         onHand(result.landmarks[0]);
       }
-    }
-    const now = performance.now();
-    if (now - lastReport >= 1000) {
-      dbg.textContent = "tracking: " + count + " per sec, slowest " + Math.round(worst) + " ms";
-      count = 0;
-      worst = 0;
-      lastReport = now;
     }
     requestAnimationFrame(loop);
   }
