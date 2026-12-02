@@ -95,8 +95,8 @@ manaBox.appendChild(manaBar);
 
 const fireBox = box(
   "<b style='font-size:20px'>Fireball</b><br>" +
-  "<span style='color:#ffaa44'>Hold the point gesture still to charge</span><br>" +
-  "<small style='color:#aaa'>Stop pointing to launch. Longer charge = bigger and stronger.</small>"
+  "<span style='color:#ffaa44'>Point to charge, move toward target, close finger to shoot</span><br>" +
+  "<small style='color:#aaa'>Longer charge = bigger and stronger.</small>"
 );
 
 function setGesture(g) {
@@ -137,6 +137,15 @@ const chargeBall = makeFireMesh();
 chargeBall.visible = false;
 scene.add(chargeBall);
 
+// Aim line: shows where the fireball will go
+const aimLine = new THREE.Line(
+  new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]),
+  new THREE.LineBasicMaterial({ color: 0xffdd33 })
+);
+aimLine.frustumCulled = false;
+aimLine.visible = false;
+scene.add(aimLine);
+
 const fireballs = [];
 let charging = false;
 let charge = 0;
@@ -146,11 +155,12 @@ let ax = 0, ay = 0;
 let lastPointTime = 0;
 let needRelease = false;
 let moveHist = [];
+let missFrames = 0;
 
-const FIRE_SPEED = 1.8;
+const FIRE_SPEED = 2.0;
 const MAX_CHARGE_RADIUS = 0.3;
 const MIN_CHARGE = 0.3;
-const DRIFT_LIMIT = 0.25;
+const DRIFT_LIMIT = 0.45;
 
 function chargeRadius() {
   return Math.min(MAX_CHARGE_RADIUS, 0.05 + charge * 0.07);
@@ -160,7 +170,31 @@ function cancelCharge() {
   charging = false;
   charge = 0;
   chargeBall.visible = false;
+  aimLine.visible = false;
   moveHist = [];
+  missFrames = 0;
+}
+
+// Works out position and direction from hand history.
+// delay = how many ms before the last "point" frame to read (skips the finger-closing motion).
+function computeAim(delay) {
+  const cutoff = lastPointTime - delay;
+  const old = moveHist.filter((s) => s.t <= cutoff);
+  if (!old.length) return { x: fx, y: fy, dx: aimX, dy: aimY };
+  const last = old[old.length - 1];
+  let dx = last.ax;
+  let dy = last.ay;
+  const first = old.find((s) => s.t >= last.t - 250);
+  if (first && first !== last) {
+    const mx = (last.x - first.x) * 400;
+    const my = (last.y - first.y) * 300;
+    const len = Math.hypot(mx, my);
+    if (len > 25) {
+      dx = mx / len;
+      dy = my / len;
+    }
+  }
+  return { x: last.x, y: last.y, dx, dy };
 }
 
 function releaseFireball() {
@@ -168,44 +202,25 @@ function releaseFireball() {
     cancelCharge();
     return;
   }
-  // ignore the last 200 ms (the finger-closing motion)
-  const cutoff = lastPointTime - 200;
-  const old = moveHist.filter((s) => s.t <= cutoff);
-  let dirX = aimX, dirY = aimY;
-  if (old.length) {
-    const last = old[old.length - 1];
-    dirX = last.ax;
-    dirY = last.ay;
-    fx = last.x;
-    fy = last.y;
-    if (old.length > 1) {
-      const a = old[0];
-      const mx = (last.x - a.x) * 400;
-      const my = (last.y - a.y) * 300;
-      const len = Math.hypot(mx, my);
-      if (len > 25) {
-        dirX = mx / len;
-        dirY = my / len;
-      }
-    }
-  }
+  const a = computeAim(100);
   const r = chargeRadius();
   const mesh = makeFireMesh();
   mesh.scale.setScalar(r);
-  mesh.position.set(fx, fy, 0);
+  mesh.position.set(a.x, a.y, 0);
   scene.add(mesh);
   fireballs.push({
     mesh,
     r,
     damage: 1 + charge * 2,
-    vx: dirX * FIRE_SPEED,
-    vy: dirY * FIRE_SPEED,
+    vx: a.dx * FIRE_SPEED,
+    vy: a.dy * FIRE_SPEED,
     life: 0,
   });
   shots++;
   sfx.bolt();
   cancelCharge();
 }
+
 let score = 0;
 let hits = 0, shots = 0, combo = 0, lastHitTime = 0;
 const explosions = createExplosions(scene);
@@ -221,6 +236,8 @@ function onHit() {
   hud.setScore(score);
   scoreBox.textContent = "score: " + score;
   sfx.hit();
+  mana = Math.min(1, mana + 0.1);
+  if (exhausted && mana >= 0.3) exhausted = false;
 }
 
 function updateFireballs(dt) {
@@ -273,7 +290,7 @@ async function main() {
   loadText.textContent = "Loading hand tracking...";
   const handLandmarker = await loadHandModel();
   spinner.style.display = "none";
-  loadText.textContent = "Ready! Hold the point gesture still to charge a fireball. Press M to mute.";
+  loadText.textContent = "Ready! Point to charge a fireball, move toward the target, close your finger to shoot. Press M to mute.";
   startBtn.style.display = "block";
   await new Promise((r) => { startBtn.onclick = r; });
   loadScreen.style.display = "none";
@@ -297,7 +314,13 @@ async function main() {
     const g = stable;
     setGesture(g);
 
-    if (g === "point") {
+    if (raw !== "point") needRelease = false;
+
+    // Starting a charge needs the stable gesture. Continuing uses the raw one (fast release).
+    const pointNow = charging ? raw === "point" : g === "point";
+
+    if (pointNow) {
+      missFrames = 0;
       if (!exhausted && !needRelease) {
         const pose = getHandPose(landmarks);
         const d = aimDir(landmarks, 5, 8);
@@ -306,12 +329,12 @@ async function main() {
         fx = p.x;
         fy = p.y;
         lastPointTime = now;
-        moveHist.push({ x: p.x, y: p.y, ax: d.dx, ay: d.dy, t: now });
-        while (moveHist.length && moveHist[0].t < now - 700) moveHist.shift();
         if (!charging) {
           charging = true;
           charge = 0;
           chargeBall.visible = true;
+          aimLine.visible = true;
+          moveHist = [];
           ax = pose.x;
           ay = pose.y;
         } else if (Math.hypot(pose.x - ax, pose.y - ay) > DRIFT_LIMIT) {
@@ -321,9 +344,14 @@ async function main() {
           ax += (pose.x - ax) * 0.05;
           ay += (pose.y - ay) * 0.05;
         }
+        if (charging) {
+          moveHist.push({ x: p.x, y: p.y, ax: d.dx, ay: d.dy, t: now });
+          while (moveHist.length && moveHist[0].t < now - 700) moveHist.shift();
+        }
       }
-    } else {
-      needRelease = false;
+    } else if (charging) {
+      missFrames++;
+      if (missFrames >= 2) releaseFireball();
     }
   });
 
@@ -343,13 +371,18 @@ async function main() {
     if (charging) {
       charge += dt;
       mana = Math.max(0, mana - dt * 0.25);
+      const a = computeAim(0);
       chargeBall.scale.setScalar(chargeRadius());
-      chargeBall.position.set(fx, fy, 0);
+      chargeBall.position.set(a.x, a.y, 0);
+      const pos = aimLine.geometry.attributes.position;
+      pos.setXYZ(0, a.x, a.y, 0);
+      pos.setXYZ(1, a.x + a.dx * 0.4, a.y + a.dy * 0.4, 0);
+      pos.needsUpdate = true;
       sfx.beam();
       if (mana <= 0) {
         exhausted = true;
         cancelCharge();
-      } else if (now - lastPointTime > 150) {
+      } else if (now - lastPointTime > 200) {
         releaseFireball();
       }
     } else {
