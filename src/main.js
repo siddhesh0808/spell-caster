@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import { startCamera, loadHandModel, startTracking } from "./vision/tracker.js";
 import { toWorld } from "./vision/mapper.js";
+import { getHandPose } from "./vision/handPose.js";
+import { drawDebug } from "./vision/debugView.js";
 import { classifyGesture } from "./gestures/classifier.js";
 import { createProjectileManager } from "./spells/projectileManager.js";
 import { createHud } from "./ui/hud.js";
@@ -91,16 +93,16 @@ manaFill.style.cssText = "height:100%;width:100%;background:#00aaff";
 manaBar.appendChild(manaFill);
 manaBox.appendChild(manaBar);
 
-const beamBox = box(
-  "<b style='font-size:20px'>Beam</b><br>" +
-  "<span style='color:#66ccff'>Point with your index finger only</span><br>" +
-  "<small style='color:#aaa'>Laser that kills targets it touches. Drains mana while held.</small>"
+const fireBox = box(
+  "<b style='font-size:20px'>Fireball</b><br>" +
+  "<span style='color:#ffaa44'>Hold the point gesture still to charge</span><br>" +
+  "<small style='color:#aaa'>Stop pointing to launch. Longer charge = bigger and stronger.</small>"
 );
 
 function setGesture(g) {
   hud.setGesture(g);
   gestureBox.textContent = "gesture: " + g;
-  beamBox.style.borderColor = g === "point" ? "#00ccff" : "#2a2a4a";
+  fireBox.style.borderColor = g === "point" ? "#ff8800" : "#2a2a4a";
 }
 
 // ---------- Scene ----------
@@ -122,15 +124,65 @@ let candCount = 0;
 let stable = "none";
 let handX = 0;
 
-// Beam (point spell)
-const BEAM_LENGTH = 3;
-const beam = new THREE.Mesh(
-  new THREE.PlaneGeometry(1, 0.04),
-  new THREE.MeshBasicMaterial({ color: 0xffee00 })
-);
-beam.visible = false;
-scene.add(beam);
-let lastBeamTime = 0;
+// ---------- Fireball ----------
+const fireGeo = new THREE.SphereGeometry(1, 24, 24);
+function makeFireMesh() {
+  const m = new THREE.Mesh(fireGeo, new THREE.MeshBasicMaterial({ color: 0xff5500 }));
+  const core = new THREE.Mesh(fireGeo, new THREE.MeshBasicMaterial({ color: 0xffdd33 }));
+  core.scale.setScalar(0.55);
+  m.add(core);
+  return m;
+}
+const chargeBall = makeFireMesh();
+chargeBall.visible = false;
+scene.add(chargeBall);
+
+const fireballs = [];
+let charging = false;
+let charge = 0;
+let fx = 0, fy = 0;
+let aimX = 0, aimY = 1;
+let ax = 0, ay = 0;
+let lastPointTime = 0;
+let needRelease = false;
+
+const FIRE_SPEED = 1.8;
+const MAX_CHARGE_RADIUS = 0.3;
+const MIN_CHARGE = 0.3;
+const DRIFT_LIMIT = 0.25;
+
+function chargeRadius() {
+  return Math.min(MAX_CHARGE_RADIUS, 0.05 + charge * 0.07);
+}
+
+function cancelCharge() {
+  charging = false;
+  charge = 0;
+  chargeBall.visible = false;
+}
+
+function releaseFireball() {
+  if (charge < MIN_CHARGE) {
+    cancelCharge();
+    return;
+  }
+  const r = chargeRadius();
+  const mesh = makeFireMesh();
+  mesh.scale.setScalar(r);
+  mesh.position.set(fx, fy, 0);
+  scene.add(mesh);
+  fireballs.push({
+    mesh,
+    r,
+    damage: 1 + charge * 2,
+    vx: aimX * FIRE_SPEED,
+    vy: aimY * FIRE_SPEED,
+    life: 0,
+  });
+  shots++;
+  sfx.bolt();
+  cancelCharge();
+}
 
 let score = 0;
 let hits = 0, shots = 0, combo = 0, lastHitTime = 0;
@@ -149,21 +201,36 @@ function onHit() {
   sfx.hit();
 }
 
-function distToSegment(px, py, ax, ay, bx, by) {
-  const abx = bx - ax;
-  const aby = by - ay;
-  const t = Math.max(0, Math.min(1, ((px - ax) * abx + (py - ay) * aby) / (abx * abx + aby * aby)));
-  return Math.hypot(px - (ax + t * abx), py - (ay + t * aby));
-}
+function updateFireballs(dt) {
+  for (let i = fireballs.length - 1; i >= 0; i--) {
+    const f = fireballs[i];
+    f.life += dt;
+    f.mesh.position.x += f.vx * dt;
+    f.mesh.position.y += f.vy * dt;
+    const px = f.mesh.position.x;
+    const py = f.mesh.position.y;
 
-function checkBeamHits(ax, ay, dx, dy) {
-  const bx = ax + dx * BEAM_LENGTH;
-  const by = ay + dy * BEAM_LENGTH;
-  for (let i = targets.targets.length - 1; i >= 0; i--) {
-    const t = targets.targets[i].position;
-    if (distToSegment(t.x, t.y, ax, ay, bx, by) < 0.12) {
-      targets.kill(i);
-      onHit();
+    let touched = false;
+    for (const t of targets.targets) {
+      if (Math.hypot(t.position.x - px, t.position.y - py) < f.r + 0.12) {
+        touched = true;
+        break;
+      }
+    }
+    if (touched) {
+      const R = f.r * 2 + 0.12;
+      for (let j = targets.targets.length - 1; j >= 0; j--) {
+        const t = targets.targets[j].position;
+        if (Math.hypot(t.x - px, t.y - py) < R) {
+          targets.kill(j);
+          onHit();
+        }
+      }
+      explosions.burst(px, py);
+    }
+    if (touched || f.life > 2.5 || Math.abs(px) > 1.5 || Math.abs(py) > 1.5) {
+      scene.remove(f.mesh);
+      fireballs.splice(i, 1);
     }
   }
 }
@@ -184,7 +251,7 @@ async function main() {
   loadText.textContent = "Loading hand tracking...";
   const handLandmarker = await loadHandModel();
   spinner.style.display = "none";
-  loadText.textContent = "Ready! Point with your index finger to cast the beam. Press M to mute.";
+  loadText.textContent = "Ready! Hold the point gesture still to charge a fireball. Press M to mute.";
   startBtn.style.display = "block";
   await new Promise((r) => { startBtn.onclick = r; });
   loadScreen.style.display = "none";
@@ -196,6 +263,7 @@ async function main() {
     const p = toWorld(landmarks[8]);
     ball.position.set(p.x, p.y, 0);
     handX = p.x;
+    drawDebug(landmarks);
 
     const raw = classifyGesture(landmarks);
     if (raw === candidate) candCount++;
@@ -207,15 +275,31 @@ async function main() {
     const g = stable;
     setGesture(g);
 
-    if (g === "point" && !exhausted) {
-      const d = aimDir(landmarks, 5, 8);
-      beam.scale.x = BEAM_LENGTH;
-      beam.position.set(p.x + (d.dx * BEAM_LENGTH) / 2, p.y + (d.dy * BEAM_LENGTH) / 2, 0);
-      beam.rotation.z = Math.atan2(d.dy, d.dx);
-      beam.visible = true;
-      lastBeamTime = now;
-      sfx.beam();
-      checkBeamHits(p.x, p.y, d.dx, d.dy);
+    if (g === "point") {
+      if (!exhausted && !needRelease) {
+        const pose = getHandPose(landmarks);
+        const d = aimDir(landmarks, 5, 8);
+        aimX = d.dx;
+        aimY = d.dy;
+        fx = p.x;
+        fy = p.y;
+        lastPointTime = now;
+        if (!charging) {
+          charging = true;
+          charge = 0;
+          chargeBall.visible = true;
+          ax = pose.x;
+          ay = pose.y;
+        } else if (Math.hypot(pose.x - ax, pose.y - ay) > DRIFT_LIMIT) {
+          cancelCharge();
+          needRelease = true;
+        } else {
+          ax += (pose.x - ax) * 0.05;
+          ay += (pose.y - ay) * 0.05;
+        }
+      }
+    } else {
+      needRelease = false;
     }
   });
 
@@ -227,23 +311,36 @@ async function main() {
     targets.update(dt);
     trail.update(dt, projectiles.projectiles);
     explosions.update(dt);
+    updateFireballs(dt);
     if (now - lastHitTime > 2500) combo = 0;
     topHud.update({ score, time: timeLeft, hits, shots, combo, mana });
     world.update(dt, handX);
-    const firing = now - lastBeamTime < 200;
-    if (firing) mana = Math.max(0, mana - dt * 0.3);
-    else mana = Math.min(1, mana + dt * 0.15);
-    if (mana <= 0) exhausted = true;
+
+    if (charging) {
+      charge += dt;
+      mana = Math.max(0, mana - dt * 0.25);
+      chargeBall.scale.setScalar(chargeRadius());
+      chargeBall.position.set(fx, fy, 0);
+      sfx.beam();
+      if (mana <= 0) {
+        exhausted = true;
+        cancelCharge();
+      } else if (now - lastPointTime > 250) {
+        releaseFireball();
+      }
+    } else {
+      mana = Math.min(1, mana + dt * 0.15);
+    }
     if (exhausted && mana >= 0.3) exhausted = false;
-    if (exhausted) beam.visible = false;
     manaFill.style.width = mana * 100 + "%";
+
     if (!gameOver) {
       timeLeft -= dt;
       timerLabel.textContent = "time: " + Math.ceil(Math.max(0, timeLeft));
       if (timeLeft <= 0) {
         gameOver = true;
         sfx.over();
-        beam.visible = false;
+        cancelCharge();
         if (score > highScore) {
           highScore = score;
           localStorage.setItem("highScore", String(highScore));
@@ -252,7 +349,6 @@ async function main() {
         overScreen.style.display = "flex";
       }
     }
-    if (now - lastBeamTime > 400) beam.visible = false;
     last = now;
     renderer.render(scene, camera);
     requestAnimationFrame(draw);
