@@ -145,6 +145,7 @@ let aimX = 0, aimY = 1;
 let ax = 0, ay = 0;
 let lastPointTime = 0;
 let needRelease = false;
+let moveHist = [];
 
 const FIRE_SPEED = 1.8;
 const MAX_CHARGE_RADIUS = 0.3;
@@ -159,12 +160,25 @@ function cancelCharge() {
   charging = false;
   charge = 0;
   chargeBall.visible = false;
+  moveHist = [];
 }
 
 function releaseFireball() {
   if (charge < MIN_CHARGE) {
     cancelCharge();
     return;
+  }
+  let dirX = aimX, dirY = aimY;
+  if (moveHist.length > 1) {
+    const a = moveHist[0];
+    const b = moveHist[moveHist.length - 1];
+    const mx = (b.x - a.x) * 400;
+    const my = (b.y - a.y) * 300;
+    const len = Math.hypot(mx, my);
+    if (len > 25) {
+      dirX = mx / len;
+      dirY = my / len;
+    }
   }
   const r = chargeRadius();
   const mesh = makeFireMesh();
@@ -175,15 +189,14 @@ function releaseFireball() {
     mesh,
     r,
     damage: 1 + charge * 2,
-    vx: aimX * FIRE_SPEED,
-    vy: aimY * FIRE_SPEED,
+    vx: dirX * FIRE_SPEED,
+    vy: dirY * FIRE_SPEED,
     life: 0,
   });
   shots++;
   sfx.bolt();
   cancelCharge();
 }
-
 let score = 0;
 let hits = 0, shots = 0, combo = 0, lastHitTime = 0;
 const explosions = createExplosions(scene);
@@ -284,6 +297,8 @@ async function main() {
         fx = p.x;
         fy = p.y;
         lastPointTime = now;
+                moveHist.push({ x: p.x, y: p.y, t: now });
+        while (moveHist.length && moveHist[0].t < now - 300) moveHist.shift();
         if (!charging) {
           charging = true;
           charge = 0;
