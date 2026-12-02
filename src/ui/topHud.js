@@ -4,7 +4,7 @@ export function createTopHud() {
   const root = document.createElement("div");
   root.className = "top-hud";
   root.innerHTML =
-    '<div class="hp score"><div class="hp-in"><span class="hp-icon">🏆</span><div><div class="hp-label">Score</div><div class="hp-val v-score">0</div></div></div></div>' +
+    '<div class="hp score"><div class="hp-in"><span class="hp-icon">🏆</span><div><div class="hp-label">Score <span class="v-best"></span></div><div class="hp-val v-score">0</div></div></div></div>' +
     '<div class="hp time"><div class="hp-in"><span class="hp-icon">⏱</span><div class="hp-val v-time">60</div></div></div>' +
     '<div class="top-right">' +
     '<div class="hp hits"><div class="hp-in"><span class="hp-icon">🎯</span><div><div class="hp-label">Targets Hit</div><div class="hp-val v-hits">0 / 0</div></div></div></div>' +
@@ -19,6 +19,7 @@ export function createTopHud() {
   const scoreEl = root.querySelector(".v-score");
   const timeEl = root.querySelector(".v-time");
   const hitsEl = root.querySelector(".v-hits");
+    const bestEl = root.querySelector(".v-best");
   const manaFill = root.querySelector(".mana-fill");
   let lastScore = -1;
   let lastCombo = 0;
@@ -37,6 +38,8 @@ export function createTopHud() {
     }
     timeEl.textContent = "Time: " + Math.ceil(Math.max(0, s.time));
     timeEl.classList.toggle("low", s.time <= 10);
+        bestEl.textContent = s.best ? "· Best " + s.best : "";
+    bestEl.style.color = s.best > 0 && s.score > s.best ? "#44ff88" : "";
     const shots = Math.max(s.shots, s.hits);
     hitsEl.textContent = s.hits + " / " + shots;
     const m = Math.max(0, Math.min(1, s.mana === undefined ? 1 : s.mana));
