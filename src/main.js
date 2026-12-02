@@ -105,8 +105,9 @@ function setGesture(g) {
 
 // ---------- Scene ----------
 const scene = new THREE.Scene();
-const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
-camera.position.z = 5;
+const camera = new THREE.PerspectiveCamera(22.62, 1, 0.1, 100);
+camera.position.set(0, -0.35, 5);
+camera.setViewOffset(1, 1, 0, -0.175, 1, 1);
 
 const ball = new THREE.Mesh(
   new THREE.SphereGeometry(0.05, 32, 32),
@@ -119,6 +120,7 @@ const projectiles = createProjectileManager(scene);
 let candidate = "none";
 let candCount = 0;
 let stable = "none";
+let handX = 0;
 
 // Beam (point spell)
 const BEAM_LENGTH = 3;
@@ -193,6 +195,7 @@ async function main() {
     const now = performance.now();
     const p = toWorld(landmarks[8]);
     ball.position.set(p.x, p.y, 0);
+    handX = p.x;
 
     const raw = classifyGesture(landmarks);
     if (raw === candidate) candCount++;
@@ -226,7 +229,7 @@ async function main() {
     explosions.update(dt);
     if (now - lastHitTime > 2500) combo = 0;
     topHud.update({ score, time: timeLeft, hits, shots, combo });
-    world.update(dt);
+    world.update(dt, handX);
     const firing = now - lastBeamTime < 200;
     if (firing) mana = Math.max(0, mana - dt * 0.3);
     else mana = Math.min(1, mana + dt * 0.15);
