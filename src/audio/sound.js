@@ -75,11 +75,11 @@ export const sfx = {
     const n = performance.now();
     if (n - lastBeam > 120) {
       lastBeam = n;
-      tone(300, 320, 0.15, "sawtooth", 0.05);
+      tone(300, 320, 0.15, "sawtooth", 0.12);
     }
   },
   freeze: () => tone(1200, 200, 0.6, "triangle", 0.15),
-  hit: () => tone(300, 80, 0.2, "sawtooth", 0.15),
+  hit: () => tone(300, 80, 0.2, "sawtooth", 0.3),
   over: () => {
     tone(400, 300, 0.3, "triangle", 0.15);
     tone(300, 200, 0.3, "triangle", 0.15, 0.3);
