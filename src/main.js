@@ -228,7 +228,7 @@ async function main() {
     trail.update(dt, projectiles.projectiles);
     explosions.update(dt);
     if (now - lastHitTime > 2500) combo = 0;
-    topHud.update({ score, time: timeLeft, hits, shots, combo });
+    topHud.update({ score, time: timeLeft, hits, shots, combo, mana });
     world.update(dt, handX);
     const firing = now - lastBeamTime < 200;
     if (firing) mana = Math.max(0, mana - dt * 0.3);
