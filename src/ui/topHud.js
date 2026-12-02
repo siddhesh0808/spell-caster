@@ -8,7 +8,7 @@ export function createTopHud() {
     '<div class="hp time"><div class="hp-in"><span class="hp-icon">⏱</span><div class="hp-val v-time">60</div></div></div>' +
     '<div class="top-right">' +
     '<div class="hp hits"><div class="hp-in"><span class="hp-icon">🎯</span><div><div class="hp-label">Targets Hit</div><div class="hp-val v-hits">0 / 0</div></div></div></div>' +
-    '<div class="hp acc"><div class="hp-in"><span class="hp-icon">◎</span><div><div class="hp-label">Accuracy</div><div class="hp-val v-acc">0.0%</div></div></div></div>' +
+    '<div class="hp mana"><div class="hp-in"><span class="hp-icon">✦</span><div><div class="hp-label">Mana</div><div class="mana-bar"><div class="mana-fill"></div></div></div></div></div>' +
     "</div>";
   document.body.appendChild(root);
 
@@ -19,7 +19,7 @@ export function createTopHud() {
   const scoreEl = root.querySelector(".v-score");
   const timeEl = root.querySelector(".v-time");
   const hitsEl = root.querySelector(".v-hits");
-  const accEl = root.querySelector(".v-acc");
+  const manaFill = root.querySelector(".mana-fill");
   let lastScore = -1;
   let lastCombo = 0;
 
@@ -39,7 +39,8 @@ export function createTopHud() {
     timeEl.classList.toggle("low", s.time <= 10);
     const shots = Math.max(s.shots, s.hits);
     hitsEl.textContent = s.hits + " / " + shots;
-    accEl.textContent = (shots ? (s.hits / shots) * 100 : 0).toFixed(1) + "%";
+    const m = Math.max(0, Math.min(1, s.mana === undefined ? 1 : s.mana));
+    manaFill.style.width = m * 100 + "%";
     if (s.combo !== lastCombo) {
       lastCombo = s.combo;
       if (s.combo >= 2) {
