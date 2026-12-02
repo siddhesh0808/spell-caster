@@ -40,6 +40,10 @@ export function showMenu() {
         "<div style='font-size:36px;font-weight:bold;margin:10px 0 20px;color:" + s.color + "'>" + s.name + "</div>" +
         "<div style='font-size:22px;line-height:1.8;text-align:center;margin-bottom:30px'>" +
         s.how.map((t, i) => (i + 1) + ". " + t).join("<br>") +
+        "</div>" +
+        "<div style='font-size:16px;line-height:1.7;text-align:center;margin-bottom:26px;padding:12px 20px;background:#14142a;border-radius:10px;color:#bbb'>" +
+        "💡 Keep your <b>whole hand</b> inside the webcam view.<br>" +
+        "💡 Sit in <b>good light</b>, with the light in front of you, not behind you." +
         "</div>";
       const go = document.createElement("button");
       go.textContent = "GO";
