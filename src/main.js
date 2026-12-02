@@ -221,19 +221,36 @@ function releaseFireball() {
 }
 
 let score = 0;
+let shake = 0;
+let slowUntil = 0;
 let hits = 0, shots = 0, combo = 0, lastHitTime = 0;
 const explosions = createExplosions(scene);
 const sparks = createSparks(scene);
 const targets = createTargets(scene, 3, (x, y) => explosions.burst(x, y));
 const trail = createTrail(scene);
 const world = createWorld(scene);
+function floatText(text, x, y, color) {
+  const v = new THREE.Vector3(x, y, 0).project(camera);
+  const r = renderer.domElement.getBoundingClientRect();
+  const el = document.createElement("div");
+  el.textContent = text;
+  el.style.cssText = "position:fixed;font:bold 36px sans-serif;pointer-events:none;z-index:70;transform:translate(-50%,-50%);text-shadow:0 0 6px #000;transition:transform 0.8s ease-out,opacity 0.8s;color:" + color;
+  el.style.left = r.left + ((v.x + 1) / 2) * r.width + "px";
+  el.style.top = r.top + ((1 - v.y) / 2) * r.height + "px";
+  document.body.appendChild(el);
+  void el.offsetWidth;
+  el.style.transform = "translate(-50%,-150px)";
+  el.style.opacity = "0";
+  setTimeout(() => el.remove(), 850);
+}
 
-function onHit(kind) {
+function onHit(kind, x, y) {
   lastHitTime = performance.now();
   if (kind === "bomb") {
     timeLeft = Math.max(0, timeLeft - 3);
     combo = 0;
     comboLabel.textContent = "BOMB! -3s";
+        floatText("-3s", x, y, "#ff4444");
     comboLabel.style.opacity = "1";
     sfx.hit();
     return;
@@ -253,6 +270,7 @@ function onHit(kind) {
     comboLabel.style.opacity = "1";
   }
   score += points;
+    floatText("+" + points, x, y, kind === "golden" ? "#ffdd33" : "#ffffff");
   hud.setScore(score);
   scoreBox.textContent = "score: " + score;
   sfx.hit();
@@ -285,14 +303,20 @@ function updateFireballs(dt) {
         const hr = targets.targets[j].userData.hitR;
         if (Math.hypot(t.x - px, t.y - py) < R) {
           const kind = targets.targets[j].userData.kind;
+          const tx = t.x, ty = t.y;
           targets.kill(j);
-          onHit(kind);
+          onHit(kind, tx, ty);
           if (kind !== "bomb") kills++;
         }
       }
       explosions.burst(px, py);
       sparks.burst(px, py);
-      if (kills >= 2) timeLeft = Math.min(99, timeLeft + (kills - 1));
+shake = Math.max(shake, 0.03 + f.r * 0.2);
+      if (kills >= 2) {
+        timeLeft = Math.min(99, timeLeft + (kills - 1));
+        slowUntil = performance.now() + 400;
+        floatText(kills + " KILLS!", px, py + 0.15, "#ff8800");
+      }
     }
     if (touched || f.life > 2.5 || Math.abs(px) > 1.5 || Math.abs(py) > 1.5) {
       scene.remove(f.mesh);
@@ -385,7 +409,8 @@ async function main() {
   let last = performance.now();
   function draw() {
     const now = performance.now();
-    const dt = (now - last) / 1000;
+    const realDt = (now - last) / 1000;
+    const dt = now < slowUntil ? realDt * 0.3 : realDt;
     projectiles.update(dt);
     targets.update(dt);
     trail.update(dt, projectiles.projectiles);
@@ -439,6 +464,9 @@ async function main() {
     }
     last = now;
     renderer.render(scene, camera);
+        camera.position.x = (Math.random() - 0.5) * 2 * shake;
+    camera.position.y = -0.35 + (Math.random() - 0.5) * 2 * shake;
+    shake = Math.max(0, shake - realDt * 0.4);
     requestAnimationFrame(draw);
   }
   draw();
