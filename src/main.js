@@ -156,7 +156,6 @@ let needRelease = false;
 let moveHist = [];
 let missFrames = 0;
 let last = 0;
-let lastBeam = 0;
 
 const FIRE_SPEED = 2.0;
 const MAX_CHARGE_RADIUS = 0.3;
@@ -323,8 +322,6 @@ shake = Math.max(shake, 0.03 + f.r * 0.2);
     }
     if (touched || f.life > 2.5 || Math.abs(px) > 1.5 || Math.abs(py) > 1.5) {
       scene.remove(f.mesh);
-      f.mesh.material.dispose();
-      f.mesh.children[0].material.dispose();
       fireballs.splice(i, 1);
     }
   }
@@ -466,10 +463,7 @@ async function main() {
       pos.setXYZ(0, a.x, a.y, 0);
       pos.setXYZ(1, a.x + a.dx * 0.4, a.y + a.dy * 0.4, 0);
       pos.needsUpdate = true;
-      if (now - lastBeam > 250) {
-        sfx.beam();
-        lastBeam = now;
-      }
+      sfx.beam();
       if (charge >= MAX_CHARGE_TIME || mana <= 0) {
         if (mana <= 0) exhausted = true;
         needRelease = true;
