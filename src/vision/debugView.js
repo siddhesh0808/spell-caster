@@ -35,12 +35,18 @@ function bend(lm, a, b, c2) {
 
 export function drawDebug(lm) {
   if (!on) return;
+  const video = document.getElementById("webcam");
+  if (video && video.videoWidth) {
+    const h = Math.round((cv.width * video.videoHeight) / video.videoWidth);
+    if (cv.height !== h) cv.height = h;
+  }
+  cv.style.width = "560px";
+  cv.style.height = "auto";
   const W = cv.width;
   const H = cv.height;
   const X = (p) => (1 - p.x) * W;
   const Y = (p) => p.y * H;
 
-  const video = document.getElementById("webcam");
   c.clearRect(0, 0, W, H);
   if (video && video.readyState >= 2) {
     c.save();
