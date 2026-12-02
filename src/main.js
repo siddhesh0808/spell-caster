@@ -234,6 +234,7 @@ const world = createWorld(scene);
 
 function onHit() {
   combo++;
+    timeLeft = Math.min(99, timeLeft + 0.5);
   const mult = Math.min(4, combo);
   score += mult;
   hits++;
@@ -267,15 +268,18 @@ function updateFireballs(dt) {
     }
     if (touched) {
       const R = f.r * 2 + 0.12;
+            let kills = 0;
       for (let j = targets.targets.length - 1; j >= 0; j--) {
         const t = targets.targets[j].position;
         const hr = targets.targets[j].userData.hitR;
         if (Math.hypot(t.x - px, t.y - py) < R) {
           targets.kill(j);
           onHit();
+          kills++;
         }
       }
       explosions.burst(px, py);
+            if (kills >= 2) timeLeft = Math.min(99, timeLeft + (kills - 1));
     }
     if (touched || f.life > 2.5 || Math.abs(px) > 1.5 || Math.abs(py) > 1.5) {
       scene.remove(f.mesh);
