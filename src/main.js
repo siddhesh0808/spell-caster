@@ -66,7 +66,6 @@ const comboLabel = document.createElement("div");
 comboLabel.style.cssText = "position:fixed;top:18%;left:50%;transform:translateX(-50%);font:bold 64px sans-serif;color:#ffdd33;text-shadow:0 0 12px #ff6600,0 0 4px #000;z-index:70;pointer-events:none;opacity:0;transition:opacity 0.3s";
 document.body.appendChild(comboLabel);
 
-
 const overScreen = document.createElement("div");
 overScreen.style.cssText = `display:none;align-items:center;justify-content:center;text-align:center;font:40px sans-serif;color:white;background:rgba(0,0,0,0.75);cursor:pointer;z-index:100`;
 overScreen.onclick = () => location.reload();
@@ -236,6 +235,7 @@ const sparks = createSparks(scene);
 const targets = createTargets(scene, 3, (x, y) => explosions.burst(x, y));
 const trail = createTrail(scene);
 const world = createWorld(scene);
+
 function floatText(text, x, y, color) {
   const v = new THREE.Vector3(x, y, 0).project(camera);
   const r = renderer.domElement.getBoundingClientRect();
