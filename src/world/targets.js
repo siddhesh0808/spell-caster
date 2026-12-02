@@ -11,6 +11,11 @@ const X_LIMIT = 0.8;
 const Y_MIN = 0.05;
 const Y_MAX = 0.85;
 
+// special drones (golden and bomb): one at a time, alternating
+const SPECIAL_LIFE = 3; // seconds a special drone stays
+const SPECIAL_GAP = 5; // seconds after one disappears before the next appears
+const FIRST_SPECIAL = 6; // seconds before the first special
+
 const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const persp = (z) => CAM_Z / (CAM_Z - z);
@@ -28,14 +33,6 @@ const finGeo = new THREE.BoxGeometry(0.012, 0.05, 0.05);
 
 const metal = new THREE.MeshStandardMaterial({ color: 0x3a4152, roughness: 0.45, metalness: 0.3, flatShading: true });
 const dark = new THREE.MeshStandardMaterial({ color: 0x1c2029, roughness: 0.6, metalness: 0.2, flatShading: true });
-const coreMat = new THREE.MeshBasicMaterial({ color: 0xff2a1a });
-const glowMat = new THREE.MeshBasicMaterial({
-  color: 0xff3322,
-  transparent: true,
-  opacity: 0.35,
-  blending: THREE.AdditiveBlending,
-  depthWrite: false,
-});
 const discMat = new THREE.MeshBasicMaterial({
   color: 0x66ddff,
   transparent: true,
@@ -43,15 +40,35 @@ const discMat = new THREE.MeshBasicMaterial({
   blending: THREE.AdditiveBlending,
   depthWrite: false,
 });
-const ringMat = new THREE.MeshBasicMaterial({
-  color: 0xff5544,
-  transparent: true,
-  opacity: 0.75,
-  blending: THREE.AdditiveBlending,
-  depthWrite: false,
-});
 
-function buildDrone() {
+// colors for each kind of drone: core, glow and ring
+function makeLook(color, glowOpacity, ringOpacity) {
+  return {
+    core: new THREE.MeshBasicMaterial({ color }),
+    glow: new THREE.MeshBasicMaterial({
+      color,
+      transparent: true,
+      opacity: glowOpacity,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    }),
+    ring: new THREE.MeshBasicMaterial({
+      color,
+      transparent: true,
+      opacity: ringOpacity,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    }),
+  };
+}
+const LOOKS = {
+  normal: makeLook(0xff2a1a, 0.35, 0.75),
+  golden: makeLook(0xffd400, 0.6, 0.95),
+  bomb: makeLook(0xaa33ff, 0.55, 0.95),
+};
+
+function buildDrone(kind) {
+  const look = LOOKS[kind];
   const root = new THREE.Group();
   const body = new THREE.Group();
   root.add(body);
@@ -60,10 +77,10 @@ function buildDrone() {
   hull.scale.set(1.2, 0.8, 1);
   body.add(hull);
 
-  const core = new THREE.Mesh(coreGeo, coreMat);
+  const core = new THREE.Mesh(coreGeo, look.core);
   core.position.z = 0.05;
   body.add(core);
-  const glow = new THREE.Mesh(glowGeo, glowMat);
+  const glow = new THREE.Mesh(glowGeo, look.glow);
   glow.position.z = 0.05;
   body.add(glow);
 
@@ -95,7 +112,7 @@ function buildDrone() {
     wings.push(wing);
   }
 
-  const ring = new THREE.Mesh(ringGeo, ringMat);
+  const ring = new THREE.Mesh(ringGeo, look.ring);
   root.add(ring);
 
   root.userData.parts = { body, core, glow, rotors, wings, ring };
@@ -105,9 +122,9 @@ function buildDrone() {
 // The target object sits at its on-screen spot (x, y, z = 0) so aiming and hit tests
 // stay simple. The visible drone model is a child placed at its real 3D depth,
 // offset so the camera draws it exactly on that screen spot.
-function buildTarget() {
+function buildTarget(kind) {
   const t = new THREE.Group();
-  const model = buildDrone();
+  const model = buildDrone(kind);
   t.add(model);
   t.userData.model = model;
   t.userData.parts = model.userData.parts;
@@ -120,7 +137,7 @@ function place(t) {
   const wx = t.position.x / s;
   const wy = CAM_Y + (t.position.y - CAM_Y) / s;
   u.model.position.set(wx - t.position.x, wy - t.position.y, u.z);
-    u.hitR = 0.12 * s * u.size;
+  u.hitR = 0.12 * s * u.size;
 }
 
 function pickXY(u) {
@@ -141,22 +158,35 @@ function steer(cur, target, vel, maxV, dt) {
 
 export function createTargets(scene, count = 3, onKill = () => {}) {
   const targets = [];
+  let specialTimer = FIRST_SPECIAL;
+  let nextKind = "golden";
 
-  function spawn() {
-    const t = buildTarget();
+  // kind is "normal", "golden" or "bomb"
+  function spawn(kind = "normal") {
+    const t = buildTarget(kind);
     const u = t.userData;
+    u.kind = kind;
     u.size = rand(0.85, 1.25);
     u.model.scale.setScalar(u.size);
-    u.z = rand(SPAWN_Z[0], SPAWN_Z[1]);
     t.position.set(rand(-0.6, 0.6), rand(0.1, 0.7), 0);
     u.vx = 0;
     u.vy = 0;
     u.vz = 0;
-    u.maxXY = rand(0.3, 0.6);
-    u.maxZ = rand(1.2, 2.2);
-    u.arrived = false;
     u.phase = Math.random() * 10;
     u.bobSpeed = 1.5 + Math.random() * 1.5;
+    if (kind === "normal") {
+      u.z = rand(SPAWN_Z[0], SPAWN_Z[1]);
+      u.maxXY = rand(0.3, 0.6);
+      u.maxZ = rand(1.2, 2.2);
+      u.arrived = false;
+    } else {
+      // special drones pop in close so you have time to react
+      u.z = rand(-3, -1.5);
+      u.maxXY = kind === "golden" ? 1.0 : 0.5;
+      u.maxZ = 1.2;
+      u.arrived = true;
+      u.life = SPECIAL_LIFE;
+    }
     pickXY(u);
     pickZ(u);
     place(t);
@@ -167,10 +197,11 @@ export function createTargets(scene, count = 3, onKill = () => {}) {
   for (let i = 0; i < count; i++) spawn();
 
   function kill(i) {
+    const kind = targets[i].userData.kind;
     onKill(targets[i].position.x, targets[i].position.y);
     scene.remove(targets[i]);
     targets.splice(i, 1);
-    spawn();
+    if (kind === "normal") spawn();
   }
 
   function checkHits(projectiles, onHit) {
@@ -181,8 +212,9 @@ export function createTargets(scene, count = 3, onKill = () => {}) {
         const dx = p.mesh.position.x - t.position.x;
         const dy = p.mesh.position.y - t.position.y;
         if (Math.hypot(dx, dy) < r) {
+          const kind = t.userData.kind;
           kill(i);
-          onHit();
+          onHit(kind);
           break;
         }
       }
@@ -191,8 +223,32 @@ export function createTargets(scene, count = 3, onKill = () => {}) {
 
   function update(dt, speed = 1) {
     const d = dt * speed;
-    for (const t of targets) {
+
+    // only start the timer when no special drone is on screen
+    const hasSpecial = targets.some((t) => t.userData.kind !== "normal");
+    if (!hasSpecial) {
+      specialTimer -= dt;
+      if (specialTimer <= 0) {
+        spawn(nextKind);
+        nextKind = nextKind === "golden" ? "bomb" : "golden";
+        specialTimer = SPECIAL_GAP;
+      }
+    }
+
+    for (let i = targets.length - 1; i >= 0; i--) {
+      const t = targets[i];
       const u = t.userData;
+
+      // special drones vanish after SPECIAL_LIFE seconds
+      if (u.kind !== "normal") {
+        u.life -= dt;
+        if (u.life <= 0) {
+          scene.remove(t);
+          targets.splice(i, 1);
+          continue;
+        }
+      }
+
       u.phase += dt * u.bobSpeed;
 
       // pick new random waypoints

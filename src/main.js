@@ -61,6 +61,9 @@ timerLabel.style.cssText = "position:fixed;top:10px;left:10px;font:28px sans-ser
 timerLabel.textContent = "time: 60";
 timerLabel.style.display = "none";
 document.body.appendChild(timerLabel);
+const comboLabel = document.createElement("div");
+comboLabel.style.cssText = "position:fixed;top:18%;left:50%;transform:translateX(-50%);font:bold 64px sans-serif;color:#ffdd33;text-shadow:0 0 12px #ff6600,0 0 4px #000;z-index:70;pointer-events:none;opacity:0;transition:opacity 0.3s";
+document.body.appendChild(comboLabel);
 
 const overScreen = document.createElement("div");
 overScreen.style.cssText = `display:none;align-items:center;justify-content:center;text-align:center;font:40px sans-serif;color:white;background:rgba(0,0,0,0.75);cursor:pointer;z-index:100`;
@@ -155,6 +158,7 @@ const FIRE_SPEED = 2.0;
 const MAX_CHARGE_RADIUS = 0.3;
 const MIN_CHARGE = 0.3;
 const DRIFT_LIMIT = 0.45;
+const MAX_CHARGE_TIME = 3.5;
 
 function chargeRadius() {
   return Math.min(MAX_CHARGE_RADIUS, 0.05 + charge * 0.07);
@@ -223,11 +227,31 @@ const targets = createTargets(scene, 3, (x, y) => explosions.burst(x, y));
 const trail = createTrail(scene);
 const world = createWorld(scene);
 
-function onHit() {
-  score++;
-  hits++;
-  combo++;
+function onHit(kind) {
   lastHitTime = performance.now();
+  if (kind === "bomb") {
+    timeLeft = Math.max(0, timeLeft - 3);
+    combo = 0;
+    comboLabel.textContent = "BOMB! -3s";
+    comboLabel.style.opacity = "1";
+    sfx.hit();
+    return;
+  }
+  combo++;
+  hits++;
+  const mult = Math.min(4, combo);
+  let points = mult;
+  timeLeft = Math.min(99, timeLeft + 0.5);
+  if (kind === "golden") {
+    points = 5;
+    timeLeft = Math.min(99, timeLeft + 1.5);
+    comboLabel.textContent = "GOLDEN +5!";
+    comboLabel.style.opacity = "1";
+  } else if (mult >= 2) {
+    comboLabel.textContent = "x" + mult + " COMBO!";
+    comboLabel.style.opacity = "1";
+  }
+  score += points;
   hud.setScore(score);
   scoreBox.textContent = "score: " + score;
   sfx.hit();
@@ -254,16 +278,20 @@ function updateFireballs(dt) {
     }
     if (touched) {
       const R = f.r * 2 + 0.12;
+      let kills = 0;
       for (let j = targets.targets.length - 1; j >= 0; j--) {
         const t = targets.targets[j].position;
         const hr = targets.targets[j].userData.hitR;
         if (Math.hypot(t.x - px, t.y - py) < R) {
+          const kind = targets.targets[j].userData.kind;
           targets.kill(j);
-          onHit();
+          onHit(kind);
+          if (kind !== "bomb") kills++;
         }
       }
       explosions.burst(px, py);
       sparks.burst(px, py);
+      if (kills >= 2) timeLeft = Math.min(99, timeLeft + (kills - 1));
     }
     if (touched || f.life > 2.5 || Math.abs(px) > 1.5 || Math.abs(py) > 1.5) {
       scene.remove(f.mesh);
@@ -364,6 +392,7 @@ async function main() {
     sparks.update(dt);
     updateFireballs(dt);
     if (now - lastHitTime > 2500) combo = 0;
+    if (now - lastHitTime > 800) comboLabel.style.opacity = "0";
     topHud.update({ score, time: timeLeft, hits, shots, combo, mana });
     world.update(dt, handX);
 
@@ -379,9 +408,10 @@ async function main() {
       pos.setXYZ(1, a.x + a.dx * 0.4, a.y + a.dy * 0.4, 0);
       pos.needsUpdate = true;
       sfx.beam();
-      if (mana <= 0) {
-        exhausted = true;
-        cancelCharge();
+      if (charge >= MAX_CHARGE_TIME || mana <= 0) {
+        if (mana <= 0) exhausted = true;
+        needRelease = true;
+        releaseFireball();
       } else if (now - lastPointTime > 200) {
         releaseFireball();
       }
