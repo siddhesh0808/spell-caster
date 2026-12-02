@@ -11,7 +11,7 @@ function getCtx() {
 
 const music = new Audio("/background_music.mp3");
 music.loop = true;
-music.volume = 1;
+music.volume = 0.3;
 music.addEventListener("error", () => console.error("MUSIC FILE NOT FOUND:", music.src));
 
 let musicOn = false;
