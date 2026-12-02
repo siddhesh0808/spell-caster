@@ -232,22 +232,36 @@ const targets = createTargets(scene, 3, (x, y) => explosions.burst(x, y));
 const trail = createTrail(scene);
 const world = createWorld(scene);
 
-function onHit() {
-  combo++;
-    timeLeft = Math.min(99, timeLeft + 0.5);
-  const mult = Math.min(4, combo);
-  score += mult;
-  hits++;
+function onHit(kind) {
   lastHitTime = performance.now();
+  if (kind === "bomb") {
+    timeLeft = Math.max(0, timeLeft - 3);
+    combo = 0;
+    comboLabel.textContent = "BOMB! -3s";
+    comboLabel.style.opacity = "1";
+    sfx.hit();
+    return;
+  }
+  combo++;
+  hits++;
+  const mult = Math.min(4, combo);
+  let points = mult;
+  timeLeft = Math.min(99, timeLeft + 0.5);
+  if (kind === "golden") {
+    points = 5;
+    timeLeft = Math.min(99, timeLeft + 1.5);
+    comboLabel.textContent = "GOLDEN +5!";
+    comboLabel.style.opacity = "1";
+  } else if (mult >= 2) {
+    comboLabel.textContent = "x" + mult + " COMBO!";
+    comboLabel.style.opacity = "1";
+  }
+  score += points;
   hud.setScore(score);
   scoreBox.textContent = "score: " + score;
   sfx.hit();
   mana = Math.min(1, mana + 0.1);
   if (exhausted && mana >= 0.3) exhausted = false;
-  if (mult >= 2) {
-    comboLabel.textContent = "x" + mult + " COMBO!";
-    comboLabel.style.opacity = "1";
-  }
 }
 
 function updateFireballs(dt) {
@@ -273,9 +287,10 @@ function updateFireballs(dt) {
         const t = targets.targets[j].position;
         const hr = targets.targets[j].userData.hitR;
         if (Math.hypot(t.x - px, t.y - py) < R) {
+          const kind = targets.targets[j].userData.kind;
           targets.kill(j);
-          onHit();
-          kills++;
+          onHit(kind);
+          if (kind !== "bomb") kills++;
         }
       }
       explosions.burst(px, py);
