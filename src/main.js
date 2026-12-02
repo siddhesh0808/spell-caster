@@ -2,7 +2,6 @@ import * as THREE from "three";
 import { startCamera, loadHandModel, startTracking } from "./vision/tracker.js";
 import { toWorld } from "./vision/mapper.js";
 import { getHandPose } from "./vision/handPose.js";
-import { drawDebug } from "./vision/debugView.js";
 import { classifyGesture } from "./gestures/classifier.js";
 import { createProjectileManager } from "./spells/projectileManager.js";
 import { createHud } from "./ui/hud.js";
@@ -12,7 +11,7 @@ import { createExplosions } from "./vfx/explosion.js";
 import { makeFireMesh, createSparks } from "./vfx/fireball.js";
 import { createTopHud } from "./ui/topHud.js";
 import { createWorld } from "./world/background.js";
-import { sfx, startMusic, toggleMute } from "./audio/sound.js";
+import { sfx, toggleMute } from "./audio/sound.js";
 import { showMenu } from "./ui/menu.js";
 
 const W = 800;
@@ -374,7 +373,6 @@ async function main() {
   startBtn.style.display = "block";
   await new Promise((r) => { startBtn.onclick = r; });
   loadScreen.style.display = "none";
-  startMusic();
     await startRound();
 
   startTracking(video, handLandmarker, (landmarks) => {
@@ -383,7 +381,6 @@ async function main() {
     const p = toWorld(landmarks[8]);
     ball.position.set(p.x, p.y, 0);
     handX = p.x;
-    drawDebug(landmarks);
 
     const raw = classifyGesture(landmarks);
     if (raw === candidate) candCount++;
