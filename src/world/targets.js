@@ -120,6 +120,7 @@ function place(t) {
   const wx = t.position.x / s;
   const wy = CAM_Y + (t.position.y - CAM_Y) / s;
   u.model.position.set(wx - t.position.x, wy - t.position.y, u.z);
+    u.hitR = 0.12 * s * u.size;
 }
 
 function pickXY(u) {

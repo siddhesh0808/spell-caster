@@ -251,7 +251,7 @@ function updateFireballs(dt) {
 
     let touched = false;
     for (const t of targets.targets) {
-      if (Math.hypot(t.position.x - px, t.position.y - py) < f.r + 0.12) {
+      if (Math.hypot(t.position.x - px, t.position.y - py) < f.r + t.userData.hitR) {
         touched = true;
         break;
       }
@@ -260,6 +260,7 @@ function updateFireballs(dt) {
       const R = f.r * 2 + 0.12;
       for (let j = targets.targets.length - 1; j >= 0; j--) {
         const t = targets.targets[j].position;
+        const hr = targets.targets[j].userData.hitR;
         if (Math.hypot(t.x - px, t.y - py) < R) {
           targets.kill(j);
           onHit();
